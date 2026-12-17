@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#221832">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Hjärtvalv – ett turbaserat pusselspel för mobil och dator. Samla hjärtan, öppna kistan, ta juvelen och hitta ut.">
+<title>Hjärtvalv</title>
+<style>
+:root {
+  --night: #221832;
+  --night-2: #2c2142;
+  --stone: #5c4a8c;
+  --stone-hi: #7d6bb0;
+  --ink: #1e1430;
+  --gold: #f4c542;
+  --gold-dark: #b8891c;
+  --ruby: #e8344f;
+  --text: #f6eedc;
+  --muted: #b9add6;
+  --px: 3px;
+}
+* { box-sizing: border-box; }
+html, body {
+  height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none;
+  background: var(--night); color: var(--text);
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+}
+body {
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px; line-height: 1.45;
+  background:
+    radial-gradient(ellipse at 50% 35%, #2f2348 0%, rgba(34,24,50,0) 70%),
+    var(--night);
+}
+#app { height: 100%; height: 100dvh; max-width: 620px; margin: 0 auto; position: relative; }
+.screen[hidden], .sheet[hidden], #overlay[hidden] { display: none !important; }
+svg { width: 20px; height: 20px; fill: currentColor; shape-rendering: crispEdges; display: block; }
+canvas, img { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* ---------- pixelknappar med trappade hörn ---------- */
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+.btn, .icon-btn, .d, .shoot, .lvlbtn {
+  border: 0; background: var(--stone); color: var(--text);
+  box-shadow:
+    calc(var(--px) * -1) 0 0 0 var(--ink), var(--px) 0 0 0 var(--ink),
+    0 calc(var(--px) * -1) 0 0 var(--ink), 0 var(--px) 0 0 var(--ink),
+    inset 0 calc(var(--px) * -1.4) 0 0 rgba(0,0,0,.28),
+    inset 0 var(--px) 0 0 rgba(255,255,255,.16);
+  transition: transform .05s;
+}
+.btn:active, .icon-btn:active, .d:active, .shoot:active, .lvlbtn:active, .d.held {
+  transform: translateY(2px);
+  box-shadow:
+    calc(var(--px) * -1) 0 0 0 var(--ink), var(--px) 0 0 0 var(--ink),
+    0 calc(var(--px) * -1) 0 0 var(--ink), 0 var(--px) 0 0 var(--ink),
+    inset 0 var(--px) 0 0 rgba(0,0,0,.3);
+}
+.btn:focus-visible, .icon-btn:focus-visible, .lvlbtn:focus-visible, .d:focus-visible, .shoot:focus-visible {
+  outline: 3px solid var(--gold); outline-offset: 5px;
+}
+.btn { padding: 10px 18px; font-weight: 700; font-size: 16px; }
+.btn.sm { padding: 7px 12px; font-size: 14px; white-space: nowrap; }
+.btn.gold { background: var(--gold); color: #2a1a08; }
+.btn:disabled { opacity: .45; cursor: default; }
+.icon-btn { width: 40px; height: 40px; display: grid; place-items: center; flex: none; }
+.soundBtn.off .wave { display: none; }
+.soundBtn.off { color: var(--muted); }
+.soundBtn .off-txt { display: none; }
+.soundBtn.off .off-txt { display: inline; }
+.soundBtn.off .on-txt { display: none; }
+.btn.soundBtn { display: inline-flex; align-items: center; gap: 8px; }
+.row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+
+/* ---------- titelskärm ---------- */
+#title { height: 100%; display: flex; justify-content: center; padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); overflow-y: auto; }
+.title-inner { width: 100%; max-width: 440px; text-align: center; margin: auto 0; }
+.logo { margin: 0 0 6px; }
+#logo { width: 100%; max-width: 420px; height: auto; }
+#parade { width: 240px; height: 36px; margin: 2px auto 10px; display: block; }
+.tagline { color: var(--muted); margin: 0 auto 22px; max-width: 34ch; }
+.levels { list-style: none; padding: 0; margin: 0 auto; display: grid; gap: 12px; max-width: 360px; }
+@media (min-width: 640px) and (min-height: 560px) { .levels { grid-template-columns: 1fr 1fr; max-width: 560px; } .title-inner { max-width: 600px; } }
+.lvlbtn {
+  width: 100%; display: flex; align-items: center; gap: 14px; text-align: left;
+  padding: 9px 14px; background: var(--night-2);
+}
+.lvlbtn .num {
+  width: 34px; height: 34px; flex: none; display: grid; place-items: center;
+  background: var(--gold); color: #2a1a08; font-weight: 800; font-size: 18px;
+  box-shadow: inset 0 -3px 0 var(--gold-dark);
+}
+.lvlbtn .nm { flex: 1; display: flex; flex-direction: column; line-height: 1.2; }
+.lvlbtn .nm b { font-size: 18px; }
+.lvlbtn .nm small { color: var(--muted); font-size: 13px; }
+.lvlbtn img { width: 24px; height: 24px; }
+
+/* ---------- spelskärm ---------- */
+#game {
+  display: grid; height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "hud" "stats" "stage" "pad" "keys";
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.hud { grid-area: hud; display: flex; align-items: center; gap: 12px; padding: 12px 14px 4px; }
+.lvl { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.lvl span { font-size: 12px; color: var(--muted); }
+.lvl strong { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .01em; }
+.stats {
+  grid-area: stats; position: relative; min-height: 44px; align-items: center; display: flex; justify-content: center; gap: 22px;
+  padding: 8px 12px 6px; font-size: 13px; color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.stat { display: inline-flex; align-items: center; gap: 6px; }
+.stat b { color: var(--text); font-size: 18px; }
+.stat img { width: 18px; height: 18px; }
+#stage { grid-area: stage; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 4px; }
+#board { display: block; touch-action: none; box-shadow: 0 0 0 3px var(--ink), 0 10px 30px rgba(0,0,0,.35); }
+
+#toast {
+  position: absolute; left: 10px; right: 10px; top: 2px; min-height: calc(100% - 4px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 4px 12px; text-align: center; font-size: 14px; font-weight: 600; line-height: 1.3;
+  background: var(--ink); color: var(--text);
+  box-shadow: 0 0 0 3px var(--gold);
+  opacity: 0; pointer-events: none; transition: opacity .18s; z-index: 3;
+}
+#toast.show { opacity: 1; }
+
+#overlay {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); z-index: 6;
+  background: rgba(24, 16, 38, .62);
+}
+.card {
+  width: 100%; max-width: 440px; max-height: 100%; display: flex; flex-direction: column;
+  background: var(--night-2); padding: 20px 20px 22px;
+  box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--stone), 0 18px 40px rgba(0,0,0,.45);
+}
+.card h2 { margin: 0 0 8px; font-size: 26px; line-height: 1.1; }
+.card p { margin: 0 0 10px; }
+.card .scroll { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+.card .row { flex: none; }
+.card .sub { color: var(--gold); font-weight: 700; font-size: 14px; margin: 14px 0 0; }
+.card .kicker { color: var(--gold); font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.card.death h2 { color: #ff8094; }
+.card.win h2 { color: var(--gold); }
+.news { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 10px; }
+.news li { display: flex; gap: 12px; align-items: flex-start; }
+.news img { width: 32px; height: 32px; flex: none; background: #ead29a; box-shadow: 0 0 0 2px var(--ink); }
+.news div { display: flex; flex-direction: column; font-size: 14px; line-height: 1.35; }
+.news b { font-size: 15px; }
+.news span { color: var(--muted); }
+.news.short { margin-top: 8px; gap: 8px; }
+.news.short img { width: 28px; height: 28px; }
+@media (min-width: 420px) { .news.short { grid-template-columns: 1fr 1fr; column-gap: 14px; } }
+.hints { margin: 6px 0 0; padding-left: 22px; display: grid; gap: 10px; }
+
+/* ---------- kontroller ---------- */
+.pad { grid-area: pad; display: flex; justify-content: space-between; align-items: center; padding: 10px 22px 12px; gap: 16px; }
+.dpad { display: grid; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(3, 60px); gap: 3px; touch-action: none; }
+.d { display: grid; place-items: center; padding: 0; touch-action: none; }
+.d svg { width: 26px; height: 26px; }
+.d.up { grid-column: 2; grid-row: 1; }
+.d.left { grid-column: 1; grid-row: 2; }
+.d.hub { grid-column: 2; grid-row: 2; background: #46386e; color: var(--muted); }
+.d.hub svg { width: 20px; height: 20px; }
+.d.right { grid-column: 3; grid-row: 2; }
+.d.down { grid-column: 2; grid-row: 3; }
+.actions { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.shoot {
+  width: 96px; height: 96px; border-radius: 0; touch-action: none;
+  background: var(--gold); color: #2a1a08; font-weight: 800; font-size: 18px;
+  clip-path: polygon(24% 0, 76% 0, 76% 6%, 88% 6%, 88% 12%, 94% 12%, 94% 24%, 100% 24%, 100% 76%, 94% 76%, 94% 88%, 88% 88%, 88% 94%, 76% 94%, 76% 100%, 24% 100%, 24% 94%, 12% 94%, 12% 88%, 6% 88%, 6% 76%, 0 76%, 0 24%, 6% 24%, 6% 12%, 12% 12%, 12% 6%, 24% 6%);
+  box-shadow: inset 0 -8px 0 var(--gold-dark), inset 0 5px 0 #fff0a8;
+}
+.shoot:active { box-shadow: inset 0 4px 0 var(--gold-dark); }
+.shoot.empty { background: #8a7f9e; color: #2a2238; box-shadow: inset 0 -8px 0 #5d5470; }
+.btn.undo { width: 112px; padding: 9px 0; }
+.settings { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.keys { grid-area: keys; text-align: center; color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+@media (hover: none) { .keys { display: none; } }
+
+@media (min-height: 800px) and (orientation: portrait) and (min-width: 380px) {
+  .dpad { grid-template-columns: repeat(3, 66px); grid-template-rows: repeat(3, 66px); }
+  .shoot { width: 104px; height: 104px; font-size: 19px; }
+  .pad { padding-bottom: 18px; }
+}
+/* liten mobil */
+@media (max-width: 370px) {
+  .dpad { grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); }
+  .shoot { width: 84px; height: 84px; }
+  .btn.undo { width: 96px; }
+  .pad { padding: 8px 14px 10px; }
+  .hud { gap: 8px; }
+  .icon-btn { width: 36px; height: 36px; }
+  .stats { gap: 14px; }
+}
+@media (max-height: 640px) and (orientation: portrait) {
+  .dpad { grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 50px); }
+  .shoot { width: 80px; height: 80px; }
+  .actions { gap: 12px; }
+  .hud { padding-top: 6px; }
+}
+
+/* liggande läge och dator: bräde till vänster, panel till höger */
+@media (orientation: landscape) and (min-width: 640px) {
+  #app { max-width: 1240px; }
+  #game {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "stage hud" "stage stats" "stage pad" "stage keys";
+    column-gap: 18px; padding: 12px 18px;
+  }
+  .hud { padding: 8px 0 4px; }
+  .stats { justify-content: flex-start; padding: 6px 0; }
+  .pad { align-self: end; padding: 10px 6px 18px; }
+  .keys { text-align: left; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #game { grid-template-columns: minmax(0, 1fr) 300px; padding: 6px 12px; }
+  .dpad { grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px); }
+  .shoot { width: 76px; height: 76px; }
+  .stats { gap: 14px; }
+  .keys { display: none; }
+}
+
+/* ---------- hjälpark ---------- */
+.sheet { position: fixed; inset: 0; z-index: 10; background: rgba(20, 13, 32, .8); display: flex; justify-content: center; overflow-y: auto; -webkit-user-select: text; user-select: text; }
+.sheet-inner {
+  width: 100%; max-width: 560px; margin: auto; padding: 22px 20px calc(30px + env(safe-area-inset-bottom));
+  background: var(--night-2); min-height: 100%;
+}
+@media (min-width: 600px) { .sheet-inner { min-height: 0; margin: 40px auto; box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--stone); } }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.sheet h2 { margin: 0; font-size: 26px; }
+.sheet h3 { margin: 22px 0 6px; font-size: 18px; color: var(--gold); }
+.sheet p { margin: 0 0 10px; max-width: 62ch; }
+.goal { margin: 10px 0 14px; padding-left: 22px; font-weight: 600; }
+.keyline { color: var(--muted); font-size: 14px; }
+@media (hover: none) { .keyline { display: none; } }
+.toggle { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; font-weight: 600; cursor: pointer; }
+.toggle input { width: 22px; height: 22px; accent-color: var(--gold); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+</style>
+</head>
+<body>
+<div id="app">
+
+  <section id="title" class="screen" aria-label="Startskärm">
+    <div class="title-inner">
+      <h1 class="logo"><canvas id="logo" role="img" aria-label="Hjärtvalv"></canvas></h1>
+      <canvas id="parade" aria-hidden="true"></canvas>
+      <p class="tagline">Samla hjärtan, öppna kistan, ta juvelen och hitta ut. Sex valv, sex pussel.</p>
+      <ol id="levelList" class="levels"></ol>
+      <div class="row">
+        <button id="howBtn" class="btn">Så spelar du</button>
+        <button class="btn soundBtn" aria-pressed="true"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 4h2l3-3v8L3 6H1z"/><path class="wave" d="M7 3h1v1H7zM8 4h1v2H8zM7 6h1v1H7z"/></svg><span class="on-txt">Ljud på</span><span class="off-txt">Ljud av</span></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="game" class="screen" hidden aria-label="Spel">
+    <header class="hud">
+      <button id="menuBtn" class="icon-btn" aria-label="Till banorna"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 2h8v1H1zM1 5h8v1H1zM1 8h8v1H1z"/></svg></button>
+      <div class="lvl"><span id="lvlNum">Bana 1</span><strong id="lvlName">Korsdraget</strong></div>
+      <button id="hintBtn" class="icon-btn" aria-label="Ledtråd"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1h4v1h1v3H7v1H6v1H4V6H3V5H2V2h1zM4 8h2v1H4z"/></svg></button>
+      <button id="helpBtn" class="icon-btn" aria-label="Så spelar du"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1h4v1h1v2H7v1H6v2H4V4h2V2H4v1H2V2h1zM4 8h2v1H4z"/></svg></button>
+      <button id="restartBtn" class="icon-btn" aria-label="Börja om banan"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1h4v1H3zM7 0h1v3H7zM8 1h1v1H8zM2 2h1v1H2zM1 3h1v4H1zM2 7h1v1H2zM3 8h4v1H3zM7 7h1v1H7zM8 4h1v3H8z"/></svg></button>
+    </header>
+
+    <div class="stats" aria-live="off">
+      <span class="stat"><img id="icoHeart" alt=""><b id="statHearts">0</b><span id="statHeartsLabel">hjärtan kvar</span></span>
+      <span class="stat"><img id="icoShot" alt=""><b id="statShots">0</b><span id="statShotsLabel">skott</span></span>
+      <span class="stat"><b id="statMoves">0</b><span>drag</span></span>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <div id="stage">
+      <canvas id="board" aria-label="Spelbräde"></canvas>
+    </div>
+
+    <div class="pad">
+      <div class="dpad" aria-label="Styrkors">
+        <button data-dir="0" class="d up" tabindex="-1" aria-label="Upp"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M4 2h2v1h1v1h1v1h1v2H1V5h1V4h1V3h1z"/></svg></button>
+        <button data-dir="3" class="d left" tabindex="-1" aria-label="Vänster"><svg viewBox="0 0 10 10" aria-hidden="true" style="transform:rotate(-90deg)"><path d="M4 2h2v1h1v1h1v1h1v2H1V5h1V4h1V3h1z"/></svg></button>
+        <button data-dir="5" class="d hub" tabindex="-1" aria-label="Vänta ett drag" title="Vänta ett drag"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1h6v1H7v2H6v2h1v2h1v1H2V8h1V6h1V4H3V2H2z"/></svg></button>
+        <button data-dir="1" class="d right" tabindex="-1" aria-label="Höger"><svg viewBox="0 0 10 10" aria-hidden="true" style="transform:rotate(90deg)"><path d="M4 2h2v1h1v1h1v1h1v2H1V5h1V4h1V3h1z"/></svg></button>
+        <button data-dir="2" class="d down" tabindex="-1" aria-label="Ner"><svg viewBox="0 0 10 10" aria-hidden="true" style="transform:rotate(180deg)"><path d="M4 2h2v1h1v1h1v1h1v2H1V5h1V4h1V3h1z"/></svg></button>
+      </div>
+      <div class="actions">
+        <button id="shootBtn" class="shoot" tabindex="-1"><span>Skjut</span></button>
+        <button id="undoBtn" class="btn undo">Ångra</button>
+      </div>
+    </div>
+    <p class="keys">Piltangenter eller WASD för att gå. Q eller punkt väntar ett drag. Mellanslag skjuter, Z ångrar, R börjar om, H ger en ledtråd.</p>
+  </section>
+
+  <div id="overlay" hidden></div>
+
+  <div id="help" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="sheet-inner">
+      <div class="sheet-head"><h2 id="helpTitle">Så spelar du</h2><button id="helpClose" class="btn sm">Stäng</button></div>
+      <div id="helpBody"></div>
+      <h3>Inställningar</h3>
+      <div class="settings">
+        <label class="toggle"><input type="checkbox" id="gazeToggle"> Visa blicklinjer på brädet</label>
+        <button class="btn sm soundBtn" aria-pressed="true"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 4h2l3-3v8L3 6H1z"/><path class="wave" d="M7 3h1v1H7zM8 4h1v2H8zM7 6h1v1H7z"/></svg><span class="on-txt">Ljud på</span><span class="off-txt">Ljud av</span></button>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script>
+/* HJÄRTVALV – deterministisk, turbaserad spelmotor.
+   Delas av webbläsaren och av lösaren i Node. */
+(function (root) {
+  'use strict';
+
+  const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // 0 upp, 1 höger, 2 ner, 3 vänster
+  const ARROWS = { '^': 0, '>': 1, 'v': 2, '<': 3 };
+  const EGG_TIME = 10;     // drag tills ett ägg kläcks (eller en flotte sjunker)
+  const RESPAWN_TIME = 6;  // drag tills ett bortskjutet monster återvänder hem
+
+  // Monstertecken i banfilerna
+  const MONSTER_CHARS = {
+    'w': { type: 'worm' },              // Mask: står still, ofarlig, kan skjutas till ägg
+    'M': { type: 'eye' },               // Stirraren: står still, dödlig blick, immun mot skott
+    'L': { type: 'sleeper' },           // Sömnis: följer dig, somnar bredvid dig
+    'K': { type: 'skull' },             // Skalle: vaknar när alla hjärtan är tagna och jagar dig
+    'u': { type: 'patrol', dir: 0 },    // Vaktöga: patrullerar, dödlig blick, immun
+    'r': { type: 'patrol', dir: 1 },
+    'd': { type: 'patrol', dir: 2 },
+    'l': { type: 'patrol', dir: 3 },
+  };
+
+  const SHOOTABLE = { worm: true, sleeper: true, skull: true };
+  const GAZERS = { eye: true, patrol: true };
+
+  function parseLevel(def) {
+    const rows = def.map;
+    const h = rows.length, w = rows[0].length;
+    const L = { w, h, t: [], chest: null, door: null, name: def.name };
+    const s = {
+      px: 0, py: 0, dir: 2, shots: def.shots || 0,
+      hearts: [], blocks: [], mons: [],
+      jewel: false, awake: false, dead: null, won: false, moves: 0,
+    };
+    for (let y = 0; y < h; y++) {
+      if (rows[y].length !== w) throw new Error(def.name + ': rad ' + y + ' har fel längd');
+      const line = [];
+      for (let x = 0; x < w; x++) {
+        const c = rows[y][x];
+        let t = '.';
+        if (c === '#' || c === 'T' || c === '~') t = c;
+        else if (ARROWS[c] !== undefined) t = c;
+        else if (c === 'C') { t = 'C'; L.chest = { x, y }; }
+        else if (c === 'D') { t = 'D'; L.door = { x, y }; }
+        else if (c === 'P') { s.px = x; s.py = y; }
+        else if (c === 'H') s.hearts.push({ x, y, s: 0, got: false });
+        else if (c === 'S') s.hearts.push({ x, y, s: 2, got: false });
+        else if (c === 'B') s.blocks.push({ x, y });
+        else if (MONSTER_CHARS[c]) {
+          const m = MONSTER_CHARS[c];
+          const st = m.type === 'skull' ? 'dorm' : 'on';
+          s.mons.push({ type: m.type, x, y, hx: x, hy: y, dir: m.dir || 0, hd: m.dir || 0, st, t: 0 });
+        } else if (c !== '.') throw new Error(def.name + ': okänt tecken ' + c);
+        line.push(t);
+      }
+      L.t.push(line);
+    }
+    if (def.dir !== undefined) s.dir = def.dir;
+    return { L, s };
+  }
+
+  function clone(s) {
+    return {
+      px: s.px, py: s.py, dir: s.dir, shots: s.shots,
+      hearts: s.hearts.map(h => ({ x: h.x, y: h.y, s: h.s, got: h.got })),
+      blocks: s.blocks.map(b => ({ x: b.x, y: b.y })),
+      mons: s.mons.map(m => ({ type: m.type, x: m.x, y: m.y, hx: m.hx, hy: m.hy, dir: m.dir, hd: m.hd, st: m.st, t: m.t })),
+      jewel: s.jewel, awake: s.awake, dead: s.dead, won: s.won, moves: s.moves,
+    };
+  }
+
+  // ---------- hjälpfunktioner ----------
+  function terr(L, x, y) { return (x < 0 || y < 0 || x >= L.w || y >= L.h) ? '#' : L.t[y][x]; }
+  function blockAt(s, x, y) { for (let i = 0; i < s.blocks.length; i++) if (s.blocks[i].x === x && s.blocks[i].y === y) return i; return -1; }
+  function present(m) { return m.st !== 'gone' && m.st !== 'vanished'; }
+  function monAt(s, x, y) { for (let i = 0; i < s.mons.length; i++) { const m = s.mons[i]; if (present(m) && m.x === x && m.y === y) return i; } return -1; }
+  function heartAt(s, x, y) { for (let i = 0; i < s.hearts.length; i++) { const h = s.hearts[i]; if (!h.got && h.x === x && h.y === y) return i; } return -1; }
+  function allHearts(s) { for (const h of s.hearts) if (!h.got) return false; return true; }
+  function heartsLeft(s) { let n = 0; for (const h of s.hearts) if (!h.got) n++; return n; }
+  function canLeave(L, x, y, d) { const a = ARROWS[terr(L, x, y)]; return a === undefined || a === d; }
+  function canEnter(L, x, y, d) { const a = ARROWS[terr(L, x, y)]; return a === undefined || a === d; }
+  function isFloor(t) { return t === '.' || ARROWS[t] !== undefined; }
+
+  // Kan ett knuffat föremål (block/ägg) hamna på (x,y)?
+  function canPushInto(L, s, x, y, d, isEgg) {
+    const t = terr(L, x, y);
+    if (t === '~') return isEgg && monAt(s, x, y) < 0;
+    if (!isFloor(t)) return false;
+    if (!canEnter(L, x, y, d)) return false;
+    if (blockAt(s, x, y) >= 0 || monAt(s, x, y) >= 0 || heartAt(s, x, y) >= 0) return false;
+    if (s.px === x && s.py === y) return false;
+    return true;
+  }
+
+  // Kan ett monster gå från (x,y) i riktning d?
+  function monCanStep(L, s, m, d, allowPlayer) {
+    const nx = m.x + DIRS[d][0], ny = m.y + DIRS[d][1];
+    if (!canLeave(L, m.x, m.y, d)) return false;
+    const t = terr(L, nx, ny);
+    if (!isFloor(t)) return false;
+    if (!canEnter(L, nx, ny, d)) return false;
+    if (blockAt(s, nx, ny) >= 0 || monAt(s, nx, ny) >= 0) return false;
+    if (s.px === nx && s.py === ny) return !!allowPlayer;
+    return true;
+  }
+
+  // Jaktsteg: längsta axeln först, sedan den andra.
+  function chaseDirs(m, px, py) {
+    const dx = px - m.x, dy = py - m.y;
+    const hd = dx > 0 ? 1 : dx < 0 ? 3 : -1;
+    const vd = dy > 0 ? 2 : dy < 0 ? 0 : -1;
+    const out = [];
+    if (Math.abs(dx) >= Math.abs(dy)) { if (hd >= 0) out.push(hd); if (vd >= 0) out.push(vd); }
+    else { if (vd >= 0) out.push(vd); if (hd >= 0) out.push(hd); }
+    return out;
+  }
+
+  function hatchState(s, m) {
+    if (m.type === 'skull') return s.awake ? 'on' : 'dorm';
+    return 'on';
+  }
+
+  function adjacent(ax, ay, bx, by) { return Math.abs(ax - bx) + Math.abs(ay - by) === 1; }
+
+  // Strålens väg för en blick; returnerar true om spelaren syns.
+  function gazeHits(L, s, m, ev) {
+    for (let d = 0; d < 4; d++) {
+      let x = m.x, y = m.y;
+      for (;;) {
+        x += DIRS[d][0]; y += DIRS[d][1];
+        if (s.px === x && s.py === y) { ev.push({ e: 'gaze', from: { x: m.x, y: m.y }, to: { x, y } }); return true; }
+        const t = terr(L, x, y);
+        if (t === '#' || t === 'C' || t === 'D') break;
+        if (blockAt(s, x, y) >= 0 || monAt(s, x, y) >= 0) break;
+      }
+    }
+    return false;
+  }
+
+  function die(s, why, ev) { if (!s.dead) { s.dead = why; ev.push({ e: 'die', why }); } }
+
+  function takeJewel(s, ev) {
+    s.jewel = true;
+    for (const m of s.mons) if (present(m) || m.st === 'gone') m.st = 'vanished';
+    ev.push({ e: 'jewel' });
+  }
+
+  function collectHeart(s, i, ev) {
+    const h = s.hearts[i];
+    h.got = true;
+    s.shots += h.s;
+    ev.push({ e: 'heart', x: h.x, y: h.y, shots: h.s });
+    if (allHearts(s)) { ev.push({ e: 'chest' }); s.wake = true; }
+  }
+
+  // ---------- spelarens handlingar ----------
+  function tryMove(L, s, d, ev) {
+    s.dir = d;
+    const dx = DIRS[d][0], dy = DIRS[d][1];
+    const nx = s.px + dx, ny = s.py + dy;
+    if (!canLeave(L, s.px, s.py, d)) { ev.push({ e: 'bump' }); return false; }
+    const t = terr(L, nx, ny);
+    if (t === 'D') {
+      if (!s.jewel) { ev.push({ e: 'bump' }); return false; }
+      s.px = nx; s.py = ny; s.won = true; ev.push({ e: 'win' }); return true;
+    }
+    if (t === 'C') {
+      if (!allHearts(s)) { ev.push({ e: 'bump' }); return false; }
+      s.px = nx; s.py = ny;
+      if (!s.jewel) takeJewel(s, ev);
+      ev.push({ e: 'move' });
+      return true;
+    }
+    if (t === '#' || t === 'T') { ev.push({ e: 'bump' }); return false; }
+    if (!canEnter(L, nx, ny, d)) { ev.push({ e: 'bump' }); return false; }
+    const mi = monAt(s, nx, ny);
+    if (t === '~') {
+      if (mi >= 0 && s.mons[mi].st === 'raft') { s.px = nx; s.py = ny; ev.push({ e: 'move' }); return true; }
+      ev.push({ e: 'bump' }); return false;
+    }
+    const bi = blockAt(s, nx, ny);
+    const isEgg = mi >= 0 && s.mons[mi].st === 'egg';
+    if (bi >= 0 || isEgg) {
+      const tx = nx + dx, ty = ny + dy;
+      if (!canLeave(L, nx, ny, d) || !canPushInto(L, s, tx, ty, d, isEgg)) { ev.push({ e: 'bump' }); return false; }
+      if (bi >= 0) { s.blocks[bi].x = tx; s.blocks[bi].y = ty; ev.push({ e: 'push' }); }
+      else {
+        const m = s.mons[mi]; m.x = tx; m.y = ty;
+        if (terr(L, tx, ty) === '~') { m.st = 'raft'; ev.push({ e: 'splash', x: tx, y: ty }); }
+        else ev.push({ e: 'push' });
+      }
+      s.px = nx; s.py = ny;
+      return true;
+    }
+    if (mi >= 0) { ev.push({ e: 'bump' }); return false; }
+    s.px = nx; s.py = ny;
+    ev.push({ e: 'move' });
+    const hi = heartAt(s, nx, ny);
+    if (hi >= 0) collectHeart(s, hi, ev);
+    return true;
+  }
+
+  function shoot(L, s, ev) {
+    if (s.shots <= 0) { ev.push({ e: 'noshots' }); return false; }
+    s.shots--;
+    const dx = DIRS[s.dir][0], dy = DIRS[s.dir][1];
+    let x = s.px, y = s.py;
+    for (;;) {
+      x += dx; y += dy;
+      const t = terr(L, x, y);
+      if (t === '#' || t === 'C' || t === 'D') { ev.push({ e: 'shot', to: { x, y }, hit: 'wall' }); break; }
+      if (blockAt(s, x, y) >= 0) { ev.push({ e: 'shot', to: { x, y }, hit: 'wall' }); break; }
+      const mi = monAt(s, x, y);
+      if (mi >= 0) {
+        const m = s.mons[mi];
+        if (m.st === 'egg' || m.st === 'raft') {
+          m.st = 'gone'; m.t = RESPAWN_TIME;
+          ev.push({ e: 'shot', to: { x, y }, hit: 'eggaway' });
+        } else if (SHOOTABLE[m.type]) {
+          m.st = 'egg'; m.t = EGG_TIME;
+          ev.push({ e: 'shot', to: { x, y }, hit: 'egg' });
+        } else ev.push({ e: 'shot', to: { x, y }, hit: 'immune' });
+        break;
+      }
+    }
+    return true;
+  }
+
+  // ---------- en tur för världen ----------
+  function worldTick(L, s, ev) {
+    s.moves++;
+    if (s.won || s.jewel) { s.wake = false; return; }
+
+    // ägg, flottar och återvändande monster
+    for (const m of s.mons) {
+      if (m.st === 'egg' || m.st === 'raft') {
+        m.t--;
+        if (m.t <= 0) {
+          if (m.st === 'raft') {
+            if (s.px === m.x && s.py === m.y) die(s, 'drown', ev);
+            m.st = 'gone'; m.t = RESPAWN_TIME;
+            ev.push({ e: 'sink', x: m.x, y: m.y });
+          } else {
+            m.st = hatchState(s, m); m.dir = m.hd;
+            ev.push({ e: 'hatch', x: m.x, y: m.y });
+          }
+        }
+      } else if (m.st === 'gone') {
+        if (m.t > 0) m.t--;
+        if (m.t <= 0) {
+          const free = !(s.px === m.hx && s.py === m.hy) && blockAt(s, m.hx, m.hy) < 0 && monAt(s, m.hx, m.hy) < 0;
+          if (free) { m.x = m.hx; m.y = m.hy; m.dir = m.hd; m.st = hatchState(s, m); ev.push({ e: 'respawn', x: m.x, y: m.y }); }
+        }
+      }
+    }
+    if (s.dead) return;
+
+    // monster rör sig
+    for (const m of s.mons) {
+      if (m.st !== 'on') continue;
+      if (m.type === 'sleeper') {
+        if (adjacent(m.x, m.y, s.px, s.py)) { m.st = 'sleep'; ev.push({ e: 'sleep', x: m.x, y: m.y }); continue; }
+        for (const d of chaseDirs(m, s.px, s.py)) {
+          if (monCanStep(L, s, m, d, false)) { m.x += DIRS[d][0]; m.y += DIRS[d][1]; m.dir = d; break; }
+        }
+        if (adjacent(m.x, m.y, s.px, s.py)) { m.st = 'sleep'; ev.push({ e: 'sleep', x: m.x, y: m.y }); }
+      } else if (m.type === 'skull') {
+        for (const d of chaseDirs(m, s.px, s.py)) {
+          if (monCanStep(L, s, m, d, true)) {
+            m.x += DIRS[d][0]; m.y += DIRS[d][1]; m.dir = d;
+            if (m.x === s.px && m.y === s.py) die(s, 'skull', ev);
+            break;
+          }
+        }
+        if (s.dead) return;
+      } else if (m.type === 'patrol') {
+        let d = m.dir;
+        if (!monCanStep(L, s, m, d, false)) { d = (d + 2) % 4; m.dir = d; }
+        if (monCanStep(L, s, m, d, false)) { m.x += DIRS[d][0]; m.y += DIRS[d][1]; }
+      }
+    }
+
+    // skallarna vaknar efter sista hjärtat (rör sig från nästa tur)
+    if (s.wake) {
+      s.wake = false; s.awake = true;
+      for (const m of s.mons) if (m.type === 'skull' && m.st === 'dorm') { m.st = 'on'; ev.push({ e: 'wake', x: m.x, y: m.y }); }
+    }
+
+    // blickar
+    for (const m of s.mons) {
+      if (m.st === 'on' && GAZERS[m.type] && gazeHits(L, s, m, ev)) { die(s, 'gaze', ev); return; }
+    }
+  }
+
+  // action: 0..3 = gå, 4 = skjut, 5 = vänta (stå still ett drag). Returnerar {s, ticked, ev}
+  function step(L, s0, action) {
+    const s = clone(s0);
+    const ev = [];
+    if (s.dead || s.won) return { s, ticked: false, ev };
+    let acted;
+    if (action === 4) acted = shoot(L, s, ev);
+    else if (action === 5) { acted = true; ev.push({ e: 'wait' }); }
+    else acted = tryMove(L, s, action, ev);
+    if (acted) worldTick(L, s, ev);
+    return { s, ticked: acted, ev };
+  }
+
+  const api = {
+    DIRS, ARROWS, EGG_TIME, RESPAWN_TIME, MONSTER_CHARS,
+    parseLevel, clone, step, terr, blockAt, monAt, heartAt, allHearts, heartsLeft, present,
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Engine = api;
+})(this);
+
+</script>
+<script>
+(function (root) {
+  const LEVELS = [
+    {
+      name: 'Korsdraget',
+      intro: 'Två stenögon vaktar salen. Hamnar du i rak linje med ett öga, utan något emellan, blir du förstenad. Block stoppar blicken. Träd gör det inte.',
+      news: ['heart', 'chest', 'door', 'block', 'eye', 'tree'],
+      hints: [
+        'Ett block som står precis intill ett öga stänger hela den blicklinjen.',
+        'Hjärtat i mitten syns från båda ögonen. Du behöver ett block i varje linje innan du kan ta det.',
+        'Börja med blocket nere till höger: knuffa det in i mittkolumnen så att du kan ta dig över till vänster sida.',
+      ],
+      map: [
+        '######D######',
+        '#.....M.....#',
+        '#.H.......T.#',
+        '#...T...B...#',
+        '#.T..C..T.H.#',
+        '#...........#',
+        '#M..T.H.....#',
+        '#.B.........#',
+        '#.H..T..B...#',
+        '#.......T...#',
+        '#.T......P..#',
+        '#..........H#',
+        '#############',
+      ],
+    },
+    {
+      name: 'Äggbron',
+      intro: 'Masken är ofarlig, men skjut den så blir den ett ägg som du kan knuffa. I vatten blir ägget en flotte som sjunker när nedräkningen tar slut. Sömnisen följer efter dig och somnar när den når fram. Med mittknappen i styrkorset står du still ett drag.',
+      news: ['heartShot', 'worm', 'egg', 'water', 'sleeper'],
+      hints: [
+        'Sömnisen kan bli en sköld. Den somnar på rutan bredvid dig, så stå där du vill ha den och vänta med mittknappen.',
+        'Rutan mellan ögat och stjärnhjärtat är platsen. Sömnisen kommer ut ur sin nisch först när du står till vänster om den, och då går den rakt ner.',
+        'Flotten sjunker tio drag efter skottet. Skjut masken från rätt håll och ta kortaste vägen till vattnet.',
+        'Ägget kan också skydda dig mot ögat på andra sidan. Knuffa upp det i ögats rad.',
+      ],
+      map: [
+        '######D######',
+        '#..H.......M#',
+        '#.T...T.w.T.#',
+        '#.C.......H.#',
+        '#TTTT.TTTT.T#',
+        '##~~~~~~~~~##',
+        '#..LT.......#',
+        '#..TT...T...#',
+        '#...........#',
+        '#M.Sw.......#',
+        '#...........#',
+        '#.........P.#',
+        '#############',
+      ],
+    },
+    {
+      name: 'Benvalvet',
+      intro: 'Vaktögat patrullerar korridoren och ser åt alla fyra håll. Skallarna sover tills du tar det sista hjärtat. Då vaknar de och jagar dig.',
+      news: ['patrol', 'skull'],
+      hints: [
+        'Ett block i korridoren stänger in vaktögat på ena sidan. Välj ögonblicket med omsorg, och vänta med mittknappen om ögat är på fel sida.',
+        'En sovande skalle kan skjutas till ett ägg och knuffas undan innan den vaknar.',
+        'Spara ett skott till flykten efter sista hjärtat. Skallarna går alltid rakt mot dig, längs den längsta sträckan först.',
+      ],
+      map: [
+        '######D######',
+        '#H...#.#...H#',
+        '#....#C#....#',
+        '#.T.K...K.T.#',
+        '#...........#',
+        '####.###.####',
+        '#r..........#',
+        '#####.#.#####',
+        '#...........#',
+        '#.B.......B.#',
+        '#...H...S...#',
+        '#.....P.....#',
+        '#############',
+      ],
+    },
+    {
+      name: 'Slussarna',
+      intro: 'Pilplattorna är slussar som bara går att passera åt ett håll, både för dig och för blocken du knuffar. De fyra rummen hänger ihop i ett varv medsols, och ögonen ser rakt genom slussarna in i grannrummet.',
+      news: ['arrow'],
+      hints: [
+        'Knuffa ett block framför dig genom en sluss. Då står det mellan dig och ögat när du kommer ut på andra sidan.',
+        'Du måste runt varvet mer än en gång. Skydden du bygger första varvet behöver stå kvar till nästa.',
+        'I rummet uppe till höger: knuffa det övre blocket ner så att det står precis intill ögat. Då är hela raden stängd och det andra blocket kan fortsätta ner genom slussen.',
+      ],
+      map: [
+        '#########D###',
+        '#.M...#....C#',
+        '#.....#.B...#',
+        '#.....>....M#',
+        '#..B..#.H...#',
+        '#...H.#.....#',
+        '##^######v###',
+        '#..B..#.....#',
+        '#....H#.H..H#',
+        '#M....<.....#',
+        '#..B..#.....#',
+        '#...P.#..M..#',
+        '#############',
+      ],
+    },
+    {
+      name: 'Benbron',
+      intro: 'Floden går inte att vada över, men en sovande skalle som skjuts till ett ägg flyter. Kistan står på din sida av floden, så du måste både dit och tillbaka.',
+      news: [],
+      hints: [
+        'Sovande skallar kan skjutas till ägg, precis som maskar. Ett skalleägg i vattnet blir en flotte.',
+        'Du behöver två flottar: en dit och en hem. Den andra skallen står redan på andra sidan och väntar.',
+        'Ta det sista hjärtat precis innan du åker hem. Skallen på din sida vaknar och följer tätt efter dig, så fortsätt röra dig och led den den långa vägen runt till kistan.',
+      ],
+      map: [
+        '###D#########',
+        '#..S.C~H....#',
+        '#.....~.....#',
+        '#.....~.....#',
+        '#.....~...H.#',
+        '#.....~T....#',
+        '#.....~.T...#',
+        '#..K..~.....#',
+        '#.....~H....#',
+        '#.T...~.....#',
+        '#.P...~.K...#',
+        '#.....~....M#',
+        '#############',
+      ],
+    },
+    {
+      name: 'Kärnvalvet',
+      intro: 'Det sista valvet. Ögat i mitten ser åt alla fyra håll, ända upp genom slussen till stjärnhjärtat. Slussarna går bara uppåt, så gör klart allt där nere innan du går upp. Däruppe vaktar två skallar kistan.',
+      news: [],
+      hints: [
+        'Varje block kan stänga en av ögats blicklinjer. Ett block precis ovanför ögat stänger linjen upp genom slussen.',
+        'Slussarna går bara uppåt. Ta hjärtana där nere och stäng linjen uppåt innan du går upp, annars är toppen delad i två halvor.',
+        'Skjut en sovande skalle till ett ägg innan du tar sista hjärtat. Ägget kan knuffas framför dig mot kistan som sköld och skjutas bort när du är framme.',
+      ],
+      map: [
+        '######D######',
+        '#H.K..C..K.H#',
+        '#...........#',
+        '#.....S.....#',
+        '#^####^####^#',
+        '#...........#',
+        '#..B.....B..#',
+        '#.....M.....#',
+        '#...........#',
+        '#.......B...#',
+        '#..H.....H..#',
+        '#.........P.#',
+        '#############',
+      ],
+    },
+  ];
+  if (typeof module !== 'undefined' && module.exports) module.exports = LEVELS;
+  else root.LEVELS = LEVELS;
+})(this);
+
+</script>
+<script>
+/* Pixelsprites ritade i kod (16×16) med automatisk kontur. */
+(function (root) {
+  'use strict';
+  const S = 16;
+  const INK = '#1e1430';
+
+  function hex(c) {
+    const n = parseInt(c.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255, 255];
+  }
+
+  function make(paint, outline = INK, size = S) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    const img = g.createImageData(size, size);
+    const d = img.data;
+    const P = {
+      set(x, y, col) {
+        x = Math.floor(x); y = Math.floor(y);
+        if (x < 0 || y < 0 || x >= size || y >= size) return;
+        const [r, gg, b, a] = hex(col), i = (y * size + x) * 4;
+        d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = a;
+      },
+      clear(x, y) { if (x < 0 || y < 0 || x >= size || y >= size) return; d[(y * size + x) * 4 + 3] = 0; },
+      on(x, y) { return x >= 0 && y >= 0 && x < size && y < size && d[(y * size + x) * 4 + 3] > 0; },
+      rect(x, y, w, h, col) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) P.set(i, j, col); },
+      ellipse(cx, cy, rx, ry, col, test) {
+        for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+          const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
+          if (dx * dx + dy * dy <= 1 && (!test || test(x, y))) P.set(x, y, col);
+        }
+      },
+      circle(cx, cy, r, col, test) { P.ellipse(cx, cy, r, r, col, test); },
+      // klot med skugga nere till höger och ljuspunkt uppe till vänster
+      ball(cx, cy, rx, ry, base, shade, light) {
+        P.ellipse(cx, cy, rx, ry, base);
+        P.ellipse(cx, cy, rx, ry, shade, (x, y) => ((x + 0.5 - cx) / rx) * 0.55 + ((y + 0.5 - cy) / ry) * 0.85 > 0.48);
+        if (light) P.ellipse(cx - rx * 0.42, cy - ry * 0.45, Math.max(1, rx * 0.24), Math.max(1, ry * 0.22), light);
+      },
+      map(rows, pal, ox = 0, oy = 0) {
+        rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (pal[r[x]]) P.set(ox + x, oy + y, pal[r[x]]); });
+      },
+    };
+    paint(P);
+    if (outline) {
+      const mask = [];
+      for (let i = 0; i < size * size; i++) mask.push(d[i * 4 + 3] > 0);
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        if (mask[y * size + x]) continue;
+        const n = (xx, yy) => xx >= 0 && yy >= 0 && xx < size && yy < size && mask[yy * size + xx];
+        if (n(x - 1, y) || n(x + 1, y) || n(x, y - 1) || n(x, y + 1)) P.set(x, y, outline);
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+
+  function flip(src) {
+    const c = document.createElement('canvas');
+    c.width = src.width; c.height = src.height;
+    const g = c.getContext('2d');
+    g.translate(src.width, 0); g.scale(-1, 1); g.drawImage(src, 0, 0);
+    return c;
+  }
+
+  // ---------- palett ----------
+  const C = {
+    pipBody: '#ffb238', pipShade: '#e07b1a', pipLight: '#ffe39a', leaf: '#5cc95a', leafDark: '#2d8a3e', feet: '#d9365a',
+    stone1: '#a39dbb', stone2: '#6d6689', stone3: '#d2cde2',
+    heart: '#e8344f', heartShade: '#a81d3a', heartLight: '#ff9db0', gold: '#f4c542', goldDark: '#b8891c', goldLight: '#fff0a8',
+    block: '#3cc47a', blockDark: '#1d7f4c', blockLight: '#a6f2c4', blockGem: '#e6fff1',
+    rock: '#8c87a3', rockDark: '#5a5573', rockLight: '#c5c1d8',
+    tree: '#3f9e4a', treeDark: '#24703a', treeLight: '#86d66f', trunk: '#7b4a2a',
+    wood: '#9b5b2c', woodDark: '#6a3a1a', woodLight: '#c27a3e', inside: '#3a1f10',
+    jewel: '#5ff0ff', jewelDark: '#1f9fc4', white: '#ffffff',
+    worm: '#c25bd6', wormDark: '#7e2f96', wormLight: '#eaa6f3',
+    statue: '#9a93b3', statueDark: '#655e80', statueLight: '#c9c3dd', iris: '#e8344f',
+    patrol: '#7a3fc4', patrolDark: '#4d2486', patrolLight: '#b18aec', wing: '#3b1d6a',
+    sleeper: '#6fb7ff', sleeperDark: '#3c7dd0', sleeperLight: '#d2ebff',
+    bone: '#efe6cf', boneShade: '#bfb393', boneDim: '#a49c88', boneDimShade: '#7d7666', glow: '#ff4a4a',
+    egg: '#f6f1e3', eggShade: '#d6cdb6', eggSpeck: '#c4b896',
+    sand: '#ead29a', sand2: '#e2c78c', sandSpeck: '#cfb173', sandLight: '#f5e4b8',
+    water: '#2f6fd0', water2: '#2a63bd', waterLight: '#6fa8f0', foam: '#cfe6ff',
+    brick: '#5c4a8c', brickDark: '#3b2f63', brickLight: '#7d6bb0', mortar: '#2b2148',
+  };
+
+  // ---------- spelaren: Pip ----------
+  function paintPip(P, dir, pal) {
+    const p = pal || C;
+    if (dir === 1) P.ellipse(9.5, 13.7, 2.8, 1.5, p.feet);
+    else { P.ellipse(5.2, 13.7, 2.2, 1.5, p.feet); P.ellipse(10.8, 13.7, 2.2, 1.5, p.feet); }
+    P.ball(8, 8.6, 5.6, 5.4, p.pipBody, p.pipShade, p.pipLight);
+    P.rect(8, 2, 1, 2, p.leafDark);
+    P.ellipse(10, 2.3, 2, 1.2, p.leaf);
+    P.set(10, 2, p.leafDark);
+    if (dir === 2) {
+      P.rect(5, 8, 2, 3, C.white); P.rect(9, 8, 2, 3, C.white);
+      P.rect(6, 9, 1, 2, INK); P.rect(9, 9, 1, 2, INK);
+      P.set(4, 11, '#ff8a7a'); P.set(11, 11, '#ff8a7a');
+    } else if (dir === 1) {
+      P.rect(8, 8, 2, 3, C.white); P.rect(11, 8, 2, 3, C.white);
+      P.rect(9, 9, 1, 2, INK); P.rect(12, 9, 1, 2, INK);
+      P.set(12, 11, '#ff8a7a');
+    } else if (dir === 0) {
+      P.rect(6, 5, 4, 1, p.pipLight);
+    }
+  }
+  const STONE_PAL = { pipBody: C.stone1, pipShade: C.stone2, pipLight: C.stone3, leaf: C.stone2, leafDark: C.statueDark, feet: C.stone2 };
+
+  function heartShape(P, base, shade, light) {
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const u = (x + 0.5 - 8) / 5.6, v = -(y + 0.5 - 7.4) / 5.6;
+      const a = u * u + v * v - 1;
+      if (a * a * a - u * u * v * v * v <= 0) P.set(x, y, (u - v) > 0.95 ? shade : base);
+    }
+    P.set(4, 5, light); P.set(5, 5, light); P.set(4, 6, light);
+  }
+
+  function build() {
+    const T = {};
+    // spelare
+    T.pip = [0, 1, 2].map(d => make(P => paintPip(P, d)));
+    T.pip[3] = flip(T.pip[1]);
+    T.pipStone = [0, 1, 2].map(d => make(P => paintPip(P, d, STONE_PAL)));
+    T.pipStone[3] = flip(T.pipStone[1]);
+
+    T.heart = make(P => heartShape(P, C.heart, C.heartShade, C.heartLight));
+    T.heartShot = make(P => {
+      heartShape(P, C.heart, C.heartShade, C.heartLight);
+      // guldstjärna = ger två skott
+      P.map(['..g..', '.gGg.', 'gGWGg', '.gGg.', '..g..'], { g: C.goldDark, G: C.gold, W: C.goldLight }, 10, 0);
+    });
+
+    T.block = make(P => {
+      P.rect(1, 1, 14, 14, C.block);
+      P.rect(1, 1, 14, 2, C.blockLight); P.rect(1, 1, 2, 14, C.blockLight);
+      P.rect(1, 13, 14, 2, C.blockDark); P.rect(13, 1, 2, 14, C.blockDark);
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const m = Math.abs(x - 7.5) + Math.abs(y - 7.5);
+        if (m <= 4) P.set(x, y, m <= 2 ? C.blockGem : C.blockLight);
+      }
+      P.set(7, 6, C.white);
+    });
+
+    T.rock = make(P => {
+      P.ball(8, 8.8, 6.5, 6, C.rock, C.rockDark, C.rockLight);
+      P.set(9, 6, C.rockDark); P.set(10, 7, C.rockDark); P.set(10, 8, C.rockDark); P.set(11, 9, C.rockDark);
+    });
+
+    T.tree = make(P => {
+      P.rect(7, 11, 2, 4, C.trunk);
+      P.circle(8, 7, 5.6, C.treeDark);
+      P.circle(7.4, 6.4, 4.8, C.tree);
+      P.circle(5.8, 4.8, 1.7, C.treeLight);
+      [[9, 4], [10, 7], [6, 8], [8, 9], [11, 5], [4, 7]].forEach(([x, y]) => P.set(x, y, C.treeDark));
+      P.set(5, 10, C.tree); P.set(11, 10, C.tree);
+    });
+
+    T.chest = make(P => {
+      P.rect(2, 3, 12, 4, C.woodLight); P.rect(2, 3, 12, 1, '#d99456');
+      P.rect(2, 7, 12, 7, C.wood); P.rect(2, 13, 12, 1, C.woodDark); P.rect(2, 7, 12, 1, C.woodDark);
+      P.rect(4, 3, 1, 11, C.gold); P.rect(11, 3, 1, 11, C.gold);
+      P.rect(7, 6, 2, 3, C.gold); P.set(7, 7, INK); P.set(8, 7, INK);
+    });
+    const chestOpen = withJewel => make(P => {
+      P.rect(2, 1, 12, 5, C.woodDark); P.rect(3, 2, 10, 3, C.inside);
+      P.rect(4, 1, 1, 5, C.gold); P.rect(11, 1, 1, 5, C.gold);
+      P.rect(2, 6, 12, 8, C.wood); P.rect(2, 6, 12, 2, C.inside); P.rect(2, 13, 12, 1, C.woodDark);
+      P.rect(4, 8, 1, 6, C.gold); P.rect(11, 8, 1, 6, C.gold);
+      if (withJewel) {
+        P.map(['..jj..', '.jJJj.', 'jJWJJj', '.jJJj.', '..jj..'], { j: C.jewelDark, J: C.jewel, W: C.white }, 5, 3);
+      }
+    });
+    T.chestOpen = chestOpen(true);
+    T.chestEmpty = chestOpen(false);
+
+    T.door = make(P => {
+      P.ellipse(8, 7, 5, 5, C.woodDark, (x, y) => y < 7);
+      P.rect(3, 7, 10, 9, C.woodDark);
+      P.ellipse(8, 7, 4, 4, C.wood, (x, y) => y < 7);
+      P.rect(4, 7, 8, 9, C.wood);
+      P.rect(6, 3, 1, 13, C.woodDark); P.rect(9, 3, 1, 13, C.woodDark);
+      P.set(11, 10, C.gold); P.set(11, 11, C.goldDark);
+    }, null);
+    T.doorOpen = make(P => {
+      P.ellipse(8, 7, 5, 5, C.woodDark, (x, y) => y < 7);
+      P.rect(3, 7, 10, 9, C.woodDark);
+      P.ellipse(8, 7, 4, 4, '#fff3c2', (x, y) => y < 7);
+      P.rect(4, 7, 8, 9, '#fff3c2');
+      P.rect(5, 10, 6, 6, C.goldLight); P.rect(6, 13, 4, 3, C.gold);
+    }, null);
+
+    // monster
+    T.worm = make(P => {
+      P.ball(4.6, 12, 2.7, 2.6, C.worm, C.wormDark, null);
+      P.ball(8.6, 12.4, 2.8, 2.6, C.worm, C.wormDark, null);
+      P.ball(12, 10.6, 2.5, 2.5, C.worm, C.wormDark, null);
+      P.ball(10.6, 6.4, 3.4, 3.4, C.worm, C.wormDark, C.wormLight);
+      P.set(4, 11, C.wormLight); P.set(8, 11, C.wormLight);
+      P.rect(10, 5, 2, 2, C.white); P.set(11, 6, INK);
+      P.set(13, 8, '#ff5d7a'); P.set(14, 8, '#ff5d7a');
+    });
+
+    T.eye = make(P => {
+      P.rect(3, 5, 10, 9, C.statue);
+      P.rect(10, 5, 3, 9, C.statueDark);
+      P.ellipse(8, 5, 5.5, 2.6, C.statueLight);
+      P.rect(2, 13, 12, 2, C.statueDark);
+      P.ellipse(8, 8.6, 4.4, 2.8, C.white);
+      P.circle(8, 8.6, 2.2, C.iris);
+      P.rect(7, 8, 2, 2, INK);
+      P.set(7, 7, C.white);
+    });
+
+    const patrol = up => make(P => {
+      const wing = up
+        ? ['11....', '111...', '.111..', '..11..']
+        : ['..11..', '.111..', '111...', '11....'];
+      P.map(wing, { 1: C.wing }, 0, up ? 3 : 8);
+      P.map(wing.map(r => r.split('').reverse().join('')), { 1: C.wing }, 10, up ? 3 : 8);
+      P.ball(8, 8.5, 4.8, 4.8, C.patrol, C.patrolDark, C.patrolLight);
+      P.ellipse(8, 8.5, 3, 2.3, C.white);
+      P.circle(8, 8.6, 1.5, C.iris);
+      P.set(7, 8, INK); P.set(8, 8, INK);
+    });
+    T.patrol = [patrol(true), patrol(false)];
+
+    const sleeper = (mode) => make(P => {
+      const squish = mode === 1;
+      P.ellipse(8, 10.5, squish ? 6.4 : 5.8, squish ? 4.6 : 5.2, C.sleeper, (x, y) => y < 14);
+      P.ellipse(8, 10.5, squish ? 6.4 : 5.8, squish ? 4.6 : 5.2, C.sleeperDark, (x, y) => y < 14 && y >= 12);
+      P.circle(5, 7.5, 1.3, C.sleeperLight);
+      if (mode === 2) { // sover
+        P.rect(5, 10, 2, 1, INK); P.rect(9, 10, 2, 1, INK);
+      } else {
+        const oy = squish ? 9 : 8;
+        P.rect(5, oy, 2, 3, C.white); P.rect(9, oy, 2, 3, C.white);
+        P.rect(5, oy + 1, 2, 2, INK); P.rect(9, oy + 1, 2, 2, INK);
+        P.set(5, oy + 1, C.white); P.set(9, oy + 1, C.white);
+      }
+    });
+    T.sleeper = [sleeper(0), sleeper(1)];
+    T.sleeperZ = sleeper(2);
+
+    const skull = awake => make(P => {
+      const b = awake ? C.bone : C.boneDim, sh = awake ? C.boneShade : C.boneDimShade;
+      P.ball(8, 7, 5.6, 5.2, b, sh, null);
+      P.rect(5, 10, 6, 4, b); P.rect(9, 10, 2, 4, sh);
+      P.rect(4, 6, 3, 3, INK); P.rect(9, 6, 3, 3, INK);
+      if (awake) { P.set(5, 7, C.glow); P.set(10, 7, C.glow); P.set(5, 8, '#ff9a6a'); P.set(10, 8, '#ff9a6a'); }
+      P.set(7, 10, INK); P.set(8, 10, INK);
+      P.set(6, 13, INK); P.set(8, 13, INK);
+      P.set(5, 4, awake ? '#fffaf0' : C.bone);
+    });
+    T.skull = [skull(false), skull(true)];
+
+    const egg = crack => make(P => {
+      P.ball(8, 9, 4.9, 5.9, C.egg, C.eggShade, C.white);
+      P.set(6, 11, C.eggSpeck); P.set(10, 7, C.eggSpeck); P.set(9, 12, C.eggSpeck);
+      if (crack >= 1) { P.set(5, 7, INK); P.set(6, 8, INK); P.set(7, 7, INK); P.set(8, 8, INK); }
+      if (crack >= 2) { P.set(9, 7, INK); P.set(10, 8, INK); P.set(11, 7, INK); P.set(7, 10, INK); P.set(8, 11, INK); }
+    });
+    T.egg = [egg(0), egg(1), egg(2)];
+
+    T.arrow = make(P => {
+      P.rect(3, 3, 10, 10, C.sandLight);
+      P.map(['...11...', '..1111..', '.111111.', '11111111', '...11...', '...11...', '...11...'], { 1: C.brickDark }, 4, 4);
+    }, null);
+
+    return T;
+  }
+
+  // ---------- markplattor (ritas direkt i rutan) ----------
+  function hash(x, y) { let h = x * 374761393 + y * 668265263; h = (h ^ (h >> 13)) * 1274126177; return (h ^ (h >> 16)) >>> 0; }
+
+  function drawFloor(g, x, y, px, py) {
+    g.fillStyle = (x + y) % 2 ? C.sand : C.sand2;
+    g.fillRect(px, py, S, S);
+    g.fillStyle = C.sandLight; g.fillRect(px, py, S, 1); g.fillRect(px, py, 1, S);
+    g.fillStyle = C.sandSpeck;
+    const h = hash(x, y);
+    for (let i = 0; i < 3; i++) g.fillRect(px + 2 + ((h >> (i * 5)) % 12), py + 2 + ((h >> (i * 5 + 3)) % 12), 1, 1);
+  }
+
+  function drawWater(g, x, y, px, py, t) {
+    g.fillStyle = C.water; g.fillRect(px, py, S, S);
+    g.fillStyle = C.water2; g.fillRect(px, py + 12, S, 4);
+    const f = Math.floor(t / 420 + (x * 3 + y) * 0.37) % 4;
+    g.fillStyle = C.waterLight;
+    for (let i = 0; i < 2; i++) {
+      const wx = (f * 4 + i * 8 + (y % 2) * 3) % 14, wy = 3 + i * 6;
+      g.fillRect(px + wx, py + wy, 3, 1); g.fillRect(px + wx + 3, py + wy - 1, 2, 1);
+    }
+  }
+
+  function drawBrick(g, x, y, px, py) {
+    g.fillStyle = C.brick; g.fillRect(px, py, S, S);
+    g.fillStyle = C.mortar;
+    for (let r = 0; r < 4; r++) {
+      g.fillRect(px, py + r * 4 + 3, S, 1);
+      const off = ((y * 4 + r) % 2) * 4;
+      g.fillRect(px + off, py + r * 4, 1, 3); g.fillRect(px + off + 8, py + r * 4, 1, 3);
+    }
+    g.fillStyle = C.brickLight;
+    for (let r = 0; r < 4; r++) { const off = ((y * 4 + r) % 2) * 4; g.fillRect(px + off + 1, py + r * 4, 6, 1); }
+  }
+
+  // 3×5 siffror för nedräkningar
+  const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001',
+    '111100111001111', '111100111101111', '111001001010010', '111101111101111', '111101111001111'];
+  function drawDigit(g, n, px, py, col, bg) {
+    const s = String(n);
+    if (bg) { g.fillStyle = bg; g.fillRect(px - 1, py - 1, s.length * 4 + 1, 7); }
+    g.fillStyle = col;
+    for (let k = 0; k < s.length; k++) {
+      const m = DIGITS[+s[k]];
+      for (let i = 0; i < 15; i++) if (m[i] === '1') g.fillRect(px + k * 4 + (i % 3), py + Math.floor(i / 3), 1, 1);
+    }
+  }
+
+  // 5×7 pixelfont för titeln
+  const FONT = {
+    H: ['1...1', '1...1', '1...1', '11111', '1...1', '1...1', '1...1'],
+    J: ['..111', '...1.', '...1.', '...1.', '...1.', '1..1.', '.11..'],
+    Ä: ['.111.', '1...1', '1...1', '11111', '1...1', '1...1', '1...1'],
+    R: ['1111.', '1...1', '1...1', '1111.', '1.1..', '1..1.', '1...1'],
+    T: ['11111', '..1..', '..1..', '..1..', '..1..', '..1..', '..1..'],
+    V: ['1...1', '1...1', '1...1', '1...1', '1...1', '.1.1.', '..1..'],
+    A: ['.111.', '1...1', '1...1', '11111', '1...1', '1...1', '1...1'],
+    L: ['1....', '1....', '1....', '1....', '1....', '1....', '11111'],
+  };
+  function drawTitle(canvas, text) {
+    const cell = 6, gap = 1, top = 3;
+    const w = text.length * (5 + gap) * cell + cell * 2, h = (7 + top + 2) * cell;
+    canvas.width = w; canvas.height = h;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const pixels = [];
+    [...text].forEach((ch, i) => {
+      const glyph = FONT[ch]; if (!glyph) return;
+      const ox = 1 + i * (5 + gap);
+      glyph.forEach((row, y) => { for (let x = 0; x < 5; x++) if (row[x] === '1') pixels.push([ox + x, top + y]); });
+      if (ch === 'Ä') { pixels.push([ox + 1, top - 2]); pixels.push([ox + 3, top - 2]); }
+    });
+    // skugga, kontur, fyllning
+    g.fillStyle = '#120b1f';
+    pixels.forEach(([x, y]) => g.fillRect((x + 0.5) * cell, (y + 0.7) * cell, cell, cell));
+    g.fillStyle = INK;
+    pixels.forEach(([x, y]) => g.fillRect(x * cell - 2, y * cell - 2, cell + 4, cell + 4));
+    pixels.forEach(([x, y]) => {
+      g.fillStyle = y < top + 3 ? C.goldLight : y < top + 5 ? C.gold : C.goldDark;
+      g.fillRect(x * cell, y * cell, cell, cell);
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x * cell, y * cell, cell, 1);
+    });
+  }
+
+  root.Sprites = { S, C, INK, build, drawFloor, drawWater, drawBrick, drawDigit, drawTitle };
+})(this);
+
+</script>
+<script>
+/* HJÄRTVALV – rendering, input, ljud och skärmar */
+(function () {
+  'use strict';
+  const E = window.Engine, LV = window.LEVELS, SP = window.Sprites;
+  const TS = SP.S;
+  const $ = id => document.getElementById(id);
+  const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- lagring (kan saknas i vissa miljöer) ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('hjartvalv.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('hjartvalv.' + k, JSON.stringify(v)); } catch (e) { /* ignoreras */ } },
+  };
+
+  // ---------- ljud ----------
+  const Snd = {
+    ctx: null, on: store.get('sound', true),
+    init() {
+      if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { this.ctx = null; } }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    },
+    tone(f, dur, type, vol, slide, delay) {
+      const c = this.ctx; if (!c) return;
+      const t = c.currentTime + (delay || 0);
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type || 'square'; o.frequency.setValueAtTime(f, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+      g.gain.setValueAtTime(vol || 0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+    },
+    noise(dur, vol, delay, freq) {
+      const c = this.ctx; if (!c) return;
+      const t = c.currentTime + (delay || 0);
+      const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+      const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource(); src.buffer = buf;
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq || 1200;
+      const g = c.createGain(); g.gain.setValueAtTime(vol || 0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f); f.connect(g); g.connect(c.destination); src.start(t);
+    },
+    play(n) {
+      if (!this.on || !this.ctx) return;
+      switch (n) {
+        case 'step': this.tone(180, 0.04, 'triangle', 0.04); break;
+        case 'bump': this.tone(90, 0.05, 'square', 0.025); break;
+        case 'push': this.tone(110, 0.09, 'triangle', 0.09, 70); this.noise(0.06, 0.04, 0, 500); break;
+        case 'heart': this.tone(660, 0.08, 'square', 0.04); this.tone(990, 0.12, 'square', 0.04, null, 0.07); break;
+        case 'star': this.tone(880, 0.06, 'square', 0.035); this.tone(1175, 0.06, 'square', 0.035, null, 0.06); this.tone(1568, 0.12, 'square', 0.035, null, 0.12); break;
+        case 'shot': this.tone(1400, 0.14, 'square', 0.035, 380); break;
+        case 'pop': this.tone(520, 0.08, 'square', 0.05, 900, 0.1); break;
+        case 'immune': this.tone(300, 0.1, 'sawtooth', 0.03, 200, 0.1); break;
+        case 'away': this.tone(500, 0.25, 'square', 0.035, 1600, 0.1); break;
+        case 'splash': this.noise(0.25, 0.08, 0, 1800); break;
+        case 'sink': this.tone(400, 0.3, 'sine', 0.06, 120); break;
+        case 'hatch': this.noise(0.05, 0.06, 0, 3000); this.tone(700, 0.06, 'square', 0.03, null, 0.05); break;
+        case 'sleep': this.tone(300, 0.15, 'sine', 0.04, 200); break;
+        case 'chest': [523, 659, 784].forEach((f, i) => this.tone(f, 0.12, 'square', 0.04, null, i * 0.08)); break;
+        case 'jewel': [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.16, 'square', 0.04, null, i * 0.07)); break;
+        case 'wake': this.tone(110, 0.3, 'sawtooth', 0.05, 82); this.tone(104, 0.4, 'sawtooth', 0.05, 69, 0.25); break;
+        case 'die': this.tone(440, 0.6, 'square', 0.05, 60); break;
+        case 'win': [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.14, 'square', 0.045, null, i * 0.09)); break;
+        case 'click': this.tone(600, 0.03, 'square', 0.025); break;
+        case 'wait': this.tone(240, 0.05, 'triangle', 0.035); this.tone(240, 0.05, 'triangle', 0.025, null, 0.09); break;
+      }
+    },
+  };
+
+  // ---------- spelets tillstånd ----------
+  const G = {
+    mode: 'title', li: 0, L: null, s: null, prev: null, undo: [],
+    anim: null, fx: [], parts: [], beam: null, deathAt: 0, shake: 0,
+    overlay: null, pending: null, hintIx: 0, showGaze: store.get('gaze', true),
+    best: store.get('best', {}),
+  };
+
+  let T = null; // sprites
+  const canvas = $('board'), ctx = canvas.getContext('2d');
+  let scale = 3;
+
+  const SHORT = {
+    heart: 'Ta alla för att öppna kistan.', heartShot: 'Ett hjärta som ger två skott.', chest: 'Ta juvelen när kistan har öppnats.',
+    door: 'Utgången. Juvelen öppnar den.', block: 'Knuffa det. Stoppar blickar och skott.', tree: 'Stoppar dig, men inte blickar.',
+    rock: 'Stoppar allt.', eye: 'Ser dig i rak linje åt alla fyra håll.', worm: 'Ofarlig. Skjut den så blir den ett ägg.',
+    egg: 'Kan knuffas. Kläcks efter tio drag.', water: 'Ett ägg i vattnet blir en flotte.', sleeper: 'Följer dig och somnar bredvid dig.',
+    patrol: 'Går fram och tillbaka och ser åt alla håll.', skull: 'Vaknar och jagar dig när sista hjärtat tas.',
+    arrow: 'Passeras bara i pilens riktning. Blickar går över den.',
+  };
+  const INFO = {
+    heart: { name: 'Hjärta', text: 'Ta alla hjärtan för att öppna kistan.' },
+    heartShot: { name: 'Stjärnhjärta', text: 'Ett hjärta som också ger dig två skott.' },
+    chest: { name: 'Kistan', text: 'Öppnas när alla hjärtan är tagna. Kliv på den och ta juvelen, så försvinner alla monster.' },
+    door: { name: 'Dörren', text: 'Öppnas när du har juvelen. Gå ut genom den för att klara banan.' },
+    block: { name: 'Kristallblock', text: 'Knuffa det en ruta i taget. Stoppar blickar och skott. Kan inte knuffas upp på hjärtan.' },
+    tree: { name: 'Träd', text: 'Går inte att passera, men blickar och skott går rakt igenom.' },
+    rock: { name: 'Sten och mur', text: 'Stoppar allt: dig, blickar och skott.' },
+    arrow: { name: 'Pilplatta', text: 'Kan bara passeras i pilens riktning, både av dig, av block du knuffar och av monster. Blickar och skott går rakt över den.' },
+    eye: { name: 'Stirraren', text: 'Står still och ser åt alla fyra håll. Står du i rak linje med den, utan något emellan, blir du förstenad. Tål skott.' },
+    worm: { name: 'Masken', text: 'Står still och är ofarlig, men stoppar blickar. Skjut den så blir den ett ägg.' },
+    egg: { name: 'Ägg', text: 'Kan knuffas och stoppar blickar. Kläcks efter tio drag. Skjuter du ägget flyger det iväg, och monstret kommer tillbaka hem efter sex drag.' },
+    water: { name: 'Vatten', text: 'Knuffa ett ägg i vattnet så blir det en flotte du kan stå på. Den sjunker när nedräkningen tar slut.' },
+    sleeper: { name: 'Sömnisen', text: 'Går ett steg mot dig varje drag, längs den längsta sträckan först, och somnar när den står bredvid dig. Kommer den inte fram står den still. Somnar den står den kvar och stoppar blickar.' },
+    patrol: { name: 'Vaktögat', text: 'Går fram och tillbaka och vänder vid hinder. Ser åt alla fyra håll. Tål skott.' },
+    skull: { name: 'Skallen', text: 'Sover tills alla hjärtan är tagna. Sedan går den mot dig varje drag, längs den längsta sträckan först. Nuddar den dig är det slut.' },
+  };
+  const ICON = {};
+  function iconFor(k) {
+    if (ICON[k]) return ICON[k];
+    const c = document.createElement('canvas'); c.width = c.height = TS;
+    const g = c.getContext('2d');
+    const spr = { heart: T.heart, heartShot: T.heartShot, chest: T.chest, door: T.door, block: T.block, tree: T.tree, rock: T.rock, eye: T.eye, worm: T.worm, egg: T.egg[0], sleeper: T.sleeper[0], patrol: T.patrol[0], skull: T.skull[1] }[k];
+    if (k === 'water') SP.drawWater(g, 0, 0, 0, 0, 0);
+    else if (k === 'door') { SP.drawBrick(g, 0, 0, 0, 0); g.drawImage(spr, 0, 0); }
+    else if (k === 'arrow') { SP.drawFloor(g, 1, 0, 0, 0); g.drawImage(T.arrow, 0, 0); }
+    else g.drawImage(spr, 0, 0);
+    ICON[k] = c.toDataURL();
+    return ICON[k];
+  }
+
+  // ---------- banor ----------
+  function loadLevel(i, withIntro) {
+    G.li = i;
+    const p = E.parseLevel(LV[i]);
+    G.L = p.L; G.s = p.s; G.prev = p.s; G.start = p.s;
+    G.undo = []; G.anim = null; G.fx = []; G.parts = []; G.beam = null; G.pending = null; G.hintIx = 0;
+    G.mode = 'play'; G._woke = false;
+    clearToast();
+    showScreen('game');
+    $('lvlNum').textContent = 'Bana ' + (i + 1) + ' av ' + LV.length;
+    $('lvlName').textContent = LV[i].name;
+    updateHud();
+    resize();
+    if (withIntro) showIntro(); else closeOverlay();
+  }
+
+  function restart() {
+    if (!G.L) return;
+    if (G.s !== G.start && !G.s.won) G.undo.push(G.s);
+    G.s = G.start; G.prev = G.s; G.anim = null; G.fx = []; G.parts = []; G.beam = null; G.pending = null;
+    clearToast(); closeOverlay(); updateHud();
+  }
+
+  function undo() {
+    if (!G.undo.length) return;
+    G.s = G.undo.pop(); G.prev = G.s; G.anim = null; G.fx = []; G.beam = null; G.pending = null;
+    closeOverlay(); updateHud(); Snd.play('click');
+  }
+
+  // ---------- handlingar ----------
+  function act(a) {
+    if (G.mode !== 'play' || G.overlay) return;
+    if (G.s.dead || G.s.won) return;
+    finishAnim();
+    const r = E.step(G.L, G.s, a);
+    if (!r.ticked) {
+      G.s = r.s; // bara vändning
+      for (const e of r.ev) {
+        if (e.e === 'noshots') { toast('Inga skott kvar. Hjärtan med stjärna ger två skott.'); Snd.play('bump'); }
+        if (e.e === 'bump') Snd.play('bump');
+      }
+      return;
+    }
+    G.undo.push(G.s);
+    if (G.undo.length > 3000) G.undo.shift();
+    G.prev = G.s; G.s = r.s;
+    G.anim = { t0: performance.now(), dur: 115 };
+    handleEvents(r.ev);
+    updateHud();
+  }
+
+  function finishAnim() { G.anim = null; G.prev = G.s; }
+
+  function center(x, y) { return { x: x * TS + TS / 2, y: y * TS + TS / 2 }; }
+
+  function burst(x, y, cols, n, spd) {
+    const c = center(x, y);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = (spd || 40) * (0.4 + Math.random());
+      G.parts.push({ x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: 0.5 + Math.random() * 0.3, t: 0, col: cols[i % cols.length] });
+    }
+  }
+
+  function handleEvents(evs) {
+    const now = performance.now();
+    let moved = false;
+    for (const e of evs) {
+      switch (e.e) {
+        case 'move': moved = true; break;
+        case 'wait': Snd.play('wait'); break;
+        case 'push': Snd.play('push'); break;
+        case 'heart':
+          burst(e.x, e.y, ['#ff9db0', '#e8344f', '#fff'], 10, 45);
+          if (e.shots) { Snd.play('star'); toast('Två skott! Tryck Skjut för att skjuta åt det håll du tittar.'); }
+          else Snd.play('heart');
+          break;
+        case 'chest': Snd.play('chest'); toast('Kistan är öppen.'); break;
+        case 'jewel':
+          Snd.play('jewel'); toast('Juvelen är din. Monstren försvann och dörren är öppen.');
+          burst(G.L.chest.x, G.L.chest.y, ['#5ff0ff', '#fff', '#f4c542'], 18, 60);
+          G.fx.push({ k: 'flash', t0: now, dur: 300, col: 'rgba(255,255,230,' });
+          break;
+        case 'shot':
+          Snd.play('shot');
+          G.fx.push({ k: 'shot', t0: now, dur: 150, from: { x: G.prev.px, y: G.prev.py }, to: e.to, hit: e.hit });
+          if (e.hit === 'egg') { Snd.play('pop'); setTimeout(() => burst(e.to.x, e.to.y, ['#fff', '#f6f1e3', '#f4c542'], 8, 35), 140); }
+          if (e.hit === 'eggaway') { Snd.play('away'); G.fx.push({ k: 'fly', t0: now + 140, dur: 600, x: e.to.x, y: e.to.y }); }
+          if (e.hit === 'immune') { Snd.play('immune'); }
+          break;
+        case 'splash': Snd.play('splash'); burst(e.x, e.y, ['#cfe6ff', '#6fa8f0', '#fff'], 12, 40); break;
+        case 'sink': Snd.play('sink'); burst(e.x, e.y, ['#cfe6ff', '#6fa8f0'], 8, 25); break;
+        case 'hatch': Snd.play('hatch'); burst(e.x, e.y, ['#f6f1e3', '#d6cdb6'], 8, 30); break;
+        case 'respawn': burst(e.x, e.y, ['#b9add6', '#fff'], 6, 25); break;
+        case 'sleep': Snd.play('sleep'); break;
+        case 'wake':
+          if (!G._woke) { Snd.play('wake'); toast('Skallarna vaknar!'); G.shake = REDUCED ? 0 : 6; }
+          G._woke = true; setTimeout(() => { G._woke = false; }, 50);
+          break;
+        case 'gaze': G.beam = e; break;
+        case 'die':
+          Snd.play('die'); G.deathAt = now; G.shake = REDUCED ? 0 : 4; clearToast();
+          G.pending = { at: now + 750, fn: () => showDeath(e.why) };
+          break;
+        case 'win':
+          Snd.play('win'); clearToast();
+          G.pending = { at: now + 450, fn: showWin };
+          break;
+      }
+    }
+    if (moved) Snd.play('step');
+  }
+
+  // ---------- HUD ----------
+  function updateHud() {
+    const s = G.s; if (!s) return;
+    const left = E.heartsLeft(s);
+    $('statHearts').textContent = s.jewel ? '0' : String(left);
+    $('statHeartsLabel').textContent = left === 1 ? 'hjärta kvar' : 'hjärtan kvar';
+    $('statShots').textContent = String(s.shots);
+    $('statMoves').textContent = String(s.moves);
+    $('undoBtn').disabled = !G.undo.length;
+    $('shootBtn').classList.toggle('empty', s.shots <= 0);
+  }
+
+  let toastTimer = 0;
+  function clearToast() { clearTimeout(toastTimer); $('toast').classList.remove('show'); }
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  // ---------- overlays ----------
+  function openOverlay(html, kind) {
+    const o = $('overlay');
+    o.innerHTML = '<div class="card ' + (kind || '') + '">' + html + '</div>';
+    o.hidden = false; G.overlay = kind || 'card';
+    const btn = o.querySelector('[data-primary]') || o.querySelector('button');
+    if (btn) setTimeout(() => btn.focus({ preventScroll: true }), 30);
+  }
+  function closeOverlay() { const o = $('overlay'); o.hidden = true; o.innerHTML = ''; G.overlay = null; }
+
+  function newsHtml(keys, short) {
+    return '<ul class="news' + (short ? ' short' : '') + '">' + keys.map(k => '<li><img src="' + iconFor(k) + '" alt=""><div><b>' + INFO[k].name + '</b><span>' + (short ? SHORT[k] : INFO[k].text) + '</span></div></li>').join('') + '</ul>';
+  }
+
+  function showIntro() {
+    const lv = LV[G.li];
+    const news = lv.news && lv.news.length ? '<p class="sub">Nytt i den här banan</p>' + newsHtml(lv.news, true) : '';
+    openOverlay(
+      '<div class="scroll"><p class="kicker">Bana ' + (G.li + 1) + '</p><h2>' + lv.name + '</h2><p>' + lv.intro + '</p>' + news + '</div>' +
+      '<div class="row"><button class="btn gold" data-primary data-act="play">Spela</button></div>', 'intro');
+  }
+
+  const DEATH = {
+    gaze: ['Förstenad', 'Du hamnade i en blicklinje utan något emellan.'],
+    skull: ['Skallen tog dig', 'Skallar går ett steg mot dig varje drag.'],
+    drown: ['Flotten sjönk', 'Ägget i vattnet sjönk med dig ombord.'],
+  };
+  function showDeath(why) {
+    const d = DEATH[why] || ['Aj', ''];
+    openOverlay('<h2>' + d[0] + '</h2><p>' + d[1] + '</p><div class="row"><button class="btn gold" data-primary data-act="undo">Ångra draget</button><button class="btn" data-act="restart">Börja om</button></div>', 'death');
+  }
+
+  function showWin() {
+    const n = G.s.moves, i = G.li;
+    const prevBest = G.best[i];
+    const record = !prevBest || n < prevBest;
+    if (record) { G.best[i] = n; store.set('best', G.best); }
+    const last = i === LV.length - 1;
+    const note = record ? (prevBest ? 'Nytt rekord.' : '') : 'Ditt bästa är ' + prevBest + ' drag.';
+    openOverlay(
+      '<p class="kicker">Bana ' + (i + 1) + ' klar</p><h2>' + (last ? 'Alla valv är dina' : 'Ut ur valvet') + '</h2>' +
+      '<p>Du klarade ' + LV[i].name + ' på ' + n + ' drag. ' + note + '</p>' +
+      '<div class="row">' + (last ? '<button class="btn gold" data-primary data-act="menu">Till banorna</button>' : '<button class="btn gold" data-primary data-act="next">Nästa bana</button>') +
+      '<button class="btn" data-act="restart">Spela igen</button></div>', 'win');
+    renderLevelList();
+  }
+
+  function showHint() {
+    if (G.mode !== 'play') return;
+    const hs = LV[G.li].hints;
+    const n = Math.min(G.hintIx + 1, hs.length);
+    G.hintIx = n;
+    let html = '<p class="kicker">Ledtrådar för ' + LV[G.li].name + '</p><ol class="hints">';
+    for (let i = 0; i < n; i++) html += '<li>' + hs[i] + '</li>';
+    html += '</ol><div class="row">' + (n < hs.length ? '<button class="btn" data-act="hint">Visa en till</button>' : '') + '<button class="btn gold" data-primary data-act="close">Fortsätt</button></div>';
+    openOverlay(html, 'hint');
+  }
+
+  function showHelp() {
+    const keys = ['heart', 'heartShot', 'chest', 'door', 'block', 'tree', 'rock', 'arrow', 'eye', 'worm', 'egg', 'water', 'sleeper', 'patrol', 'skull'];
+    $('helpBody').innerHTML =
+      '<ol class="goal"><li>Ta alla hjärtan.</li><li>Kistan öppnas. Kliv på den och ta juvelen.</li><li>Gå ut genom dörren.</li></ol>' +
+      '<p>Allt rör sig bara när du rör dig. Varje steg eller skott är ett drag, och monstren svarar efter varje drag. Går du mot en vägg vänder du dig utan att det kostar ett drag.</p>' +
+      '<p>Mittknappen i styrkorset låter dig stå still ett drag medan monstren rör sig. Det behövs ofta för att locka eller vänta in dem.</p>' +
+      '<h3>Kontroller</h3><p>Pilknapparna eller ett svep på brädet flyttar dig. Skjut skjuter åt det håll du tittar. Ångra tar tillbaka senaste draget, även efter att du dött.</p>' +
+      '<p class="keyline">På tangentbord: piltangenter eller WASD, Q eller punkt för att vänta, mellanslag för att skjuta, Z för att ångra, R för att börja om.</p>' +
+      '<h3>Det här finns i valven</h3>' + newsHtml(keys);
+    $('gazeToggle').checked = G.showGaze;
+    $('help').hidden = false;
+    $('helpClose').focus({ preventScroll: true });
+  }
+
+  // ---------- skärmar ----------
+  function showScreen(name) {
+    $('title').hidden = name !== 'title';
+    $('game').hidden = name !== 'game';
+    if (name === 'title') { G.mode = 'title'; closeOverlay(); renderLevelList(); }
+  }
+
+  function renderLevelList() {
+    const ol = $('levelList');
+    ol.innerHTML = '';
+    LV.forEach((lv, i) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.className = 'lvlbtn';
+      const best = G.best[i];
+      b.innerHTML = '<span class="num">' + (i + 1) + '</span><span class="nm"><b>' + lv.name + '</b><small>' + (best ? 'Klarad på ' + best + ' drag' : 'Inte klarad än') + '</small></span>' + (best ? '<img src="' + iconFor('heart') + '" alt="Klarad">' : '');
+      b.addEventListener('click', () => { Snd.init(); Snd.play('click'); loadLevel(i, true); });
+      li.appendChild(b); ol.appendChild(li);
+    });
+  }
+
+  // ---------- rendering ----------
+  function isBrick(L, x, y) {
+    if (x === 0 || y === 0 || x === L.w - 1 || y === L.h - 1) return true;
+    const t = (xx, yy) => E.terr(L, xx, yy) === '#';
+    return t(x - 1, y) || t(x + 1, y) || t(x, y - 1) || t(x, y + 1);
+  }
+
+  function gazeTiles(L, s) {
+    const out = new Set();
+    for (const m of s.mons) {
+      if (m.st !== 'on' || (m.type !== 'eye' && m.type !== 'patrol')) continue;
+      for (let d = 0; d < 4; d++) {
+        let x = m.x, y = m.y;
+        for (;;) {
+          x += E.DIRS[d][0]; y += E.DIRS[d][1];
+          const t = E.terr(L, x, y);
+          if (t === '#' || t === 'C' || t === 'D') break;
+          if (E.blockAt(s, x, y) >= 0 || E.monAt(s, x, y) >= 0) break;
+          out.add(x + ',' + y);
+          if (s.px === x && s.py === y) break;
+        }
+      }
+    }
+    return out;
+  }
+
+  function ease(p) { return 1 - (1 - p) * (1 - p); }
+
+  function draw(now) {
+    requestAnimationFrame(draw);
+    if (G.mode !== 'play' || !G.L) return;
+    if (G.pending && now >= G.pending.at) { const f = G.pending.fn; G.pending = null; f(); }
+    const L = G.L, s = G.s, pv = G.prev;
+    let p = 1;
+    if (G.anim) { p = Math.min(1, (now - G.anim.t0) / G.anim.dur); if (p >= 1) finishAnim(); }
+    const ep = ease(p);
+    const g = ctx;
+    let sx = 0, sy = 0;
+    if (G.shake > 0) { sx = (Math.random() - 0.5) * G.shake; sy = (Math.random() - 0.5) * G.shake; G.shake *= 0.88; if (G.shake < 0.3) G.shake = 0; }
+    g.setTransform(scale, 0, 0, scale, Math.round(sx * scale), Math.round(sy * scale));
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = '#1e1430'; g.fillRect(-8, -8, L.w * TS + 16, L.h * TS + 16);
+
+    // mark
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
+      const t = L.t[y][x], px = x * TS, py = y * TS;
+      if (t === '#') {
+        if (isBrick(L, x, y)) SP.drawBrick(g, x, y, px, py);
+        else { SP.drawFloor(g, x, y, px, py); g.drawImage(T.rock, px, py); }
+      } else if (t === '~') {
+        SP.drawWater(g, x, y, px, py, now);
+        if (E.terr(L, x, y - 1) !== '~') { g.fillStyle = SP.C.foam; g.fillRect(px, py, TS, 1); }
+      } else if (t === 'D') {
+        SP.drawBrick(g, x, y, px, py);
+        g.drawImage(s.jewel ? T.doorOpen : T.door, px, py);
+      } else {
+        SP.drawFloor(g, x, y, px, py);
+        if (t === 'T') g.drawImage(T.tree, px, py);
+        else if (E.ARROWS[t] !== undefined) {
+          g.save(); g.translate(px + 8, py + 8); g.rotate(E.ARROWS[t] * Math.PI / 2); g.drawImage(T.arrow, -8, -8); g.restore();
+        } else if (t === 'C') {
+          const open = E.allHearts(s);
+          g.drawImage(!open ? T.chest : s.jewel ? T.chestEmpty : T.chestOpen, px, py);
+          if (open && !s.jewel && Math.floor(now / 250) % 3 === 0) { g.fillStyle = '#fff'; g.fillRect(px + 10, py + 3, 1, 1); g.fillRect(px + 4, py + 5, 1, 1); }
+        }
+      }
+    }
+
+    // blicklinjer
+    if (G.showGaze && !s.jewel) {
+      const tiles = gazeTiles(L, s);
+      g.fillStyle = 'rgba(232,52,79,0.22)';
+      tiles.forEach(k => { const [x, y] = k.split(',').map(Number); g.fillRect(x * TS, y * TS, TS, TS); });
+      g.fillStyle = 'rgba(232,52,79,0.45)';
+      tiles.forEach(k => {
+        const [x, y] = k.split(',').map(Number);
+        for (let i = 0; i < TS; i += 4) g.fillRect(x * TS + i, y * TS + ((i + Math.floor(now / 120)) % TS), 2, 1);
+      });
+    }
+
+    // hjärtan
+    for (const h of s.hearts) {
+      if (h.got) continue;
+      const bob = REDUCED ? 0 : Math.round(Math.sin(now / 280 + h.x * 0.9 + h.y) * 1);
+      g.drawImage(h.s ? T.heartShot : T.heart, h.x * TS, h.y * TS + bob);
+    }
+
+    // enheter i y-ordning
+    const ents = [];
+    s.blocks.forEach((b, i) => {
+      const a = pv.blocks[i] || b;
+      ents.push({ y: b.y, draw: () => g.drawImage(T.block, Math.round((a.x + (b.x - a.x) * ep) * TS), Math.round((a.y + (b.y - a.y) * ep) * TS)) });
+    });
+    s.mons.forEach((m, i) => {
+      if (m.st === 'gone' || m.st === 'vanished') return;
+      const a = pv.mons[i] || m;
+      const jump = a.st === 'gone' || a.st === 'vanished' || Math.abs(a.x - m.x) + Math.abs(a.y - m.y) > 1;
+      const fx = jump ? m.x : a.x + (m.x - a.x) * ep, fy = jump ? m.y : a.y + (m.y - a.y) * ep;
+      ents.push({ y: m.y, draw: () => drawMonster(g, m, Math.round(fx * TS), Math.round(fy * TS), now) });
+    });
+    ents.push({ y: s.py + 0.5, draw: () => drawPlayer(g, pv, s, ep, p, now) });
+    ents.sort((a, b) => a.y - b.y).forEach(e => e.draw());
+
+    // effekter
+    G.fx = G.fx.filter(f => now < f.t0 + f.dur);
+    for (const f of G.fx) {
+      const q = Math.max(0, (now - f.t0) / f.dur);
+      if (now < f.t0) continue;
+      if (f.k === 'shot') {
+        const a = center(f.from.x, f.from.y), b = center(f.to.x, f.to.y);
+        const x = a.x + (b.x - a.x) * q, y = a.y + (b.y - a.y) * q;
+        g.fillStyle = '#fff3a8'; g.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4);
+        g.fillStyle = '#f4c542'; g.fillRect(Math.round(x) - 1, Math.round(y) - 3, 2, 6); g.fillRect(Math.round(x) - 3, Math.round(y) - 1, 6, 2);
+      } else if (f.k === 'fly') {
+        const c = center(f.x, f.y);
+        g.globalAlpha = 1 - q;
+        g.drawImage(T.egg[0], Math.round(c.x - 8), Math.round(c.y - 8 - q * 70));
+        g.globalAlpha = 1;
+      } else if (f.k === 'flash') {
+        g.fillStyle = f.col + (0.5 * (1 - q)) + ')'; g.fillRect(0, 0, L.w * TS, L.h * TS);
+      }
+    }
+
+    // partiklar
+    const dt = 1 / 60;
+    G.parts = G.parts.filter(pt => (pt.t += dt) < pt.life);
+    for (const pt of G.parts) {
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 120 * dt;
+      g.fillStyle = pt.col; g.fillRect(Math.round(pt.x), Math.round(pt.y), 2, 2);
+    }
+
+    // död
+    if (s.dead) {
+      const q = Math.min(1, (now - G.deathAt) / 500);
+      if (s.dead === 'gaze' && G.beam) {
+        const a = center(G.beam.from.x, G.beam.from.y), b = center(G.beam.to.x, G.beam.to.y);
+        g.fillStyle = Math.floor(now / 70) % 2 ? '#ff4a4a' : '#fff0a8';
+        const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y);
+        g.fillRect(Math.round(x0) - 1, Math.round(y0) - 1, Math.round(Math.abs(b.x - a.x)) + 2, Math.round(Math.abs(b.y - a.y)) + 2);
+      }
+      g.fillStyle = 'rgba(30,20,48,' + (0.35 * q) + ')';
+      g.fillRect(0, 0, L.w * TS, L.h * TS);
+    }
+  }
+
+  function drawMonster(g, m, x, y, now) {
+    const tick = Math.floor(now / 380);
+    if (m.st === 'egg' || m.st === 'raft') {
+      const spr = T.egg[m.t > 6 ? 0 : m.t > 3 ? 1 : 2];
+      if (m.st === 'raft') {
+        const bob = Math.round(Math.sin(now / 300) * 1);
+        g.save(); g.beginPath(); g.rect(x, y, TS, 12 + bob); g.clip();
+        g.drawImage(spr, x, y + 3 + bob); g.restore();
+        g.fillStyle = SP.C.foam; g.fillRect(x + 2, y + 12 + bob, 12, 1);
+      } else g.drawImage(spr, x, y);
+      SP.drawDigit(g, m.t, x + (m.t >= 10 ? 8 : 12), y + 1, m.t <= 3 ? '#ff4a4a' : '#ffffff', '#1e1430');
+      return;
+    }
+    switch (m.type) {
+      case 'worm': g.drawImage(T.worm, x, y); break;
+      case 'eye': g.drawImage(T.eye, x, y); break;
+      case 'patrol': {
+        g.fillStyle = 'rgba(30,20,48,.35)'; g.fillRect(x + 4, y + 14, 8, 2);
+        const f = Math.floor(now / 160) % 2;
+        g.drawImage(T.patrol[f], x, y - 1 - (REDUCED ? 0 : f));
+        // riktningspil
+        g.fillStyle = '#fff0a8';
+        const d = E.DIRS[m.dir];
+        g.fillRect(x + 7 + d[0] * 7, y + 7 + d[1] * 7, 2, 2);
+        break;
+      }
+      case 'sleeper':
+        if (m.st === 'sleep') {
+          g.drawImage(T.sleeperZ, x, y);
+          const zt = (now / 900) % 1;
+          drawZ(g, x + 10 + Math.round(zt * 3), y + 2 - Math.round(zt * 5));
+        } else g.drawImage(T.sleeper[REDUCED ? 0 : tick % 2], x, y);
+        break;
+      case 'skull':
+        if (m.st === 'dorm') { g.drawImage(T.skull[0], x, y); drawZ(g, x + 11, y + 1 - Math.round(((now / 1100) % 1) * 3)); }
+        else g.drawImage(T.skull[1], x + (REDUCED ? 0 : (tick % 2 ? 1 : 0)), y);
+        break;
+    }
+  }
+
+  function drawZ(g, x, y) {
+    g.fillStyle = '#1e1430'; g.fillRect(x - 1, y - 1, 5, 5);
+    g.fillStyle = '#ffffff'; g.fillRect(x, y, 3, 1); g.fillRect(x + 1, y + 1, 1, 1); g.fillRect(x, y + 2, 3, 1);
+  }
+
+  function drawPlayer(g, pv, s, ep, p, now) {
+    let x = (pv.px + (s.px - pv.px) * ep) * TS, y = (pv.py + (s.py - pv.py) * ep) * TS;
+    const movingNow = (pv.px !== s.px || pv.py !== s.py) && p < 1;
+    if (movingNow && !REDUCED) y -= Math.sin(p * Math.PI) * 2;
+    let spr = T.pip[s.dir];
+    if (s.dead === 'gaze') spr = T.pipStone[s.dir];
+    if (s.dead === 'skull' && Math.floor((now - G.deathAt) / 90) % 2) return;
+    if (s.dead === 'drown') {
+      const q = Math.min(1, (now - G.deathAt) / 700);
+      const bx = Math.round(x), by = Math.round(y);
+      g.save(); g.beginPath(); g.rect(bx, by - 4, TS, TS - 2); g.clip();
+      g.drawImage(spr, bx, by + Math.round(q * 12)); g.restore();
+      return;
+    }
+    g.drawImage(spr, Math.round(x), Math.round(y));
+  }
+
+  // ---------- storlek ----------
+  function resize() {
+    if (!G.L) return;
+    const st = $('stage');
+    const w = st.clientWidth - 8, h = st.clientHeight - 8;
+    const lw = G.L.w * TS, lh = G.L.h * TS;
+    const dpr = window.devicePixelRatio || 1;
+    const fit = Math.max(0.5, Math.min(w / lw, h / lh));
+    const ideal = fit * dpr;
+    let k = Math.floor(ideal), css;
+    // heltalsskala när den nästan fyller ytan (skarpast), annars full storlek
+    if (k >= 1 && k / ideal >= 0.88) css = k / dpr;
+    else { k = Math.max(1, Math.ceil(ideal)); css = fit; }
+    scale = k;
+    canvas.width = lw * k; canvas.height = lh * k;
+    canvas.style.width = Math.floor(lw * css) + 'px';
+    canvas.style.height = Math.floor(lh * css) + 'px';
+  }
+
+  // ---------- input ----------
+  const KEYS = {
+    ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3,
+    Space: 4, Enter: 4, KeyX: 4, KeyK: 4, KeyQ: 5, Period: 5, Numpad5: 5,
+  };
+  let lastKey = 0;
+  window.addEventListener('keydown', e => {
+    if (!$('help').hidden) { if (e.code === 'Escape') closeHelp(); return; }
+    if (G.mode !== 'play') return;
+    if (G.overlay) {
+      if (e.code === 'KeyZ' || e.code === 'Backspace' || e.code === 'KeyU') { e.preventDefault(); undo(); }
+      else if (e.code === 'KeyR') { e.preventDefault(); restart(); }
+      else if (e.code === 'Escape' && G.overlay !== 'death' && G.overlay !== 'win') closeOverlay();
+      return;
+    }
+    Snd.init();
+    const a = KEYS[e.code];
+    if (a !== undefined) {
+      e.preventDefault();
+      const now = performance.now();
+      if (e.repeat && now - lastKey < 120) return;
+      lastKey = now; act(a);
+    } else if (e.code === 'KeyZ' || e.code === 'Backspace' || e.code === 'KeyU') { e.preventDefault(); undo(); }
+    else if (e.code === 'KeyR') { e.preventDefault(); restart(); }
+    else if (e.code === 'KeyH') showHint();
+    else if (e.code === 'Escape') showScreen('title');
+  });
+
+  // D-pad med upprepning när man håller inne
+  let rep = null;
+  function stopRep() { if (rep) { clearTimeout(rep); rep = null; } }
+  document.querySelectorAll('[data-dir]').forEach(b => {
+    const d = +b.dataset.dir;
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault(); Snd.init(); stopRep();
+      b.setPointerCapture && b.setPointerCapture(e.pointerId);
+      act(d);
+      const loop = () => { act(d); rep = setTimeout(loop, 150); };
+      rep = setTimeout(loop, 300);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => b.addEventListener(n, stopRep));
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  });
+  window.addEventListener('blur', stopRep);
+
+  function press(id, fn) {
+    const b = $(id);
+    b.addEventListener('click', e => { e.preventDefault(); Snd.init(); fn(); });
+  }
+  $('shootBtn').addEventListener('pointerdown', e => { e.preventDefault(); Snd.init(); act(4); });
+  $('shootBtn').addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); e.stopPropagation(); act(4); } });
+  press('undoBtn', undo);
+  press('restartBtn', () => { if (!G.s || G.s.moves === 0) return; Snd.play('click'); restart(); toast('Banan började om. Ångra tar dig tillbaka.'); });
+  press('menuBtn', () => { Snd.play('click'); showScreen('title'); });
+  press('hintBtn', () => { Snd.play('click'); if (!G.overlay) showHint(); });
+  press('helpBtn', () => { Snd.play('click'); showHelp(); });
+  press('howBtn', () => { Snd.play('click'); showHelp(); });
+  press('helpClose', closeHelp);
+  $('gazeToggle').addEventListener('change', e => { G.showGaze = e.target.checked; store.set('gaze', G.showGaze); });
+  function closeHelp() { $('help').hidden = true; }
+  function syncSound() {
+    document.querySelectorAll('.soundBtn').forEach(b => { b.setAttribute('aria-pressed', String(Snd.on)); b.classList.toggle('off', !Snd.on); b.setAttribute('aria-label', Snd.on ? 'Stäng av ljud' : 'Slå på ljud'); });
+  }
+  document.querySelectorAll('.soundBtn').forEach(b => b.addEventListener('click', () => { Snd.on = !Snd.on; store.set('sound', Snd.on); Snd.init(); syncSound(); Snd.play('click'); }));
+
+  $('overlay').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    Snd.init(); Snd.play('click');
+    const a = b.dataset.act;
+    if (a === 'play' || a === 'close') closeOverlay();
+    else if (a === 'undo') undo();
+    else if (a === 'restart') restart();
+    else if (a === 'next') loadLevel(G.li + 1, true);
+    else if (a === 'menu') showScreen('title');
+    else if (a === 'hint') showHint();
+  });
+
+  // svep på brädet: varje ~26 px dragning = ett steg
+  let sw = null;
+  canvas.addEventListener('pointerdown', e => { Snd.init(); sw = { x: e.clientX, y: e.clientY, id: e.pointerId }; canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+    const th = Math.max(22, canvas.clientWidth / 14);
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < th) return;
+    const d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
+    act(d);
+    sw.x = e.clientX; sw.y = e.clientY;
+  });
+  ['pointerup', 'pointercancel'].forEach(n => canvas.addEventListener(n, () => { sw = null; }));
+
+  window.addEventListener('resize', resize);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+  document.addEventListener('gesturestart', e => e.preventDefault());
+
+  // ---------- start ----------
+  function boot() {
+    T = SP.build();
+    SP.drawTitle($('logo'), 'HJÄRTVALV');
+    $('icoHeart').src = iconFor('heart');
+    // stjärnikon för skott
+    const sc = document.createElement('canvas'); sc.width = sc.height = 9;
+    const sg = sc.getContext('2d');
+    ['....1....', '...121...', '...121...', '111232111', '122232221', '.1222221.', '.1221221.', '.121.121.', '.11...11.'].forEach((r, y) => {
+      for (let x = 0; x < 9; x++) { const c = r[x]; if (c === '1') sg.fillStyle = '#1e1430'; else if (c === '2') sg.fillStyle = '#f4c542'; else if (c === '3') sg.fillStyle = '#fff0a8'; else continue; sg.fillRect(x, y, 1, 1); }
+    });
+    $('icoShot').src = sc.toDataURL();
+    // dekorrad på titelskärmen
+    const parade = $('parade'), pg = parade.getContext('2d');
+    parade.width = 6 * 20; parade.height = 18;
+    [T.pip[2], T.heart, T.block, T.chestOpen, T.eye, T.skull[1]].forEach((sp, i) => pg.drawImage(sp, i * 20 + 2, 1));
+    syncSound();
+    renderLevelList();
+    showScreen('title');
+    requestAnimationFrame(draw);
+  }
+  boot();
+})();
+
+</script>
+</body>
+</html>

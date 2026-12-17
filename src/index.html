@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#221832">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Hjärtvalv – ett turbaserat pusselspel för mobil och dator. Samla hjärtan, öppna kistan, ta juvelen och hitta ut.">
+<title>Hjärtvalv</title>
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<div id="app">
+
+  <section id="title" class="screen" aria-label="Startskärm">
+    <div class="title-inner">
+      <h1 class="logo"><canvas id="logo" role="img" aria-label="Hjärtvalv"></canvas></h1>
+      <canvas id="parade" aria-hidden="true"></canvas>
+      <p class="tagline">Samla hjärtan, öppna kistan, ta juvelen och hitta ut. Sex valv, sex pussel.</p>
+      <ol id="levelList" class="levels"></ol>
+      <div class="row">
+        <button id="howBtn" class="btn">Så spelar du</button>
+        <button class="btn soundBtn" aria-pressed="true"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 4h2l3-3v8L3 6H1z"/><path class="wave" d="M7 3h1v1H7zM8 4h1v2H8zM7 6h1v1H7z"/></svg><span class="on-txt">Ljud på</span><span class="off-txt">Ljud av</span></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="game" class="screen" hidden aria-label="Spel">
+    <header class="hud">
+      <button id="menuBtn" class="icon-btn" aria-label="Till banorna"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 2h8v1H1zM1 5h8v1H1zM1 8h8v1H1z"/></svg></button>
+      <div class="lvl"><span id="lvlNum">Bana 1</span><strong id="lvlName">Korsdraget</strong></div>
+      <button id="hintBtn" class="icon-btn" aria-label="Ledtråd"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1h4v1h1v3H7v1H6v1H4V6H3V5H2V2h1zM4 8h2v1H4z"/></svg></button>
+      <button id="helpBtn" class="icon-btn" aria-label="Så spelar du"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1h4v1h1v2H7v1H6v2H4V4h2V2H4v1H2V2h1zM4 8h2v1H4z"/></svg></button>
+      <button id="restartBtn" class="icon-btn" aria-label="Börja om banan"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M3 1h4v1H3zM7 0h1v3H7zM8 1h1v1H8zM2 2h1v1H2zM1 3h1v4H1zM2 7h1v1H2zM3 8h4v1H3zM7 7h1v1H7zM8 4h1v3H8z"/></svg></button>
+    </header>
+
+    <div class="stats" aria-live="off">
+      <span class="stat"><img id="icoHeart" alt=""><b id="statHearts">0</b><span id="statHeartsLabel">hjärtan kvar</span></span>
+      <span class="stat"><img id="icoShot" alt=""><b id="statShots">0</b><span id="statShotsLabel">skott</span></span>
+      <span class="stat"><b id="statMoves">0</b><span>drag</span></span>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <div id="stage">
+      <canvas id="board" aria-label="Spelbräde"></canvas>
+    </div>
+
+    <div class="pad">
+      <div class="dpad" aria-label="Styrkors">
+        <button data-dir="0" class="d up" tabindex="-1" aria-label="Upp"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M4 2h2v1h1v1h1v1h1v2H1V5h1V4h1V3h1z"/></svg></button>
+        <button data-dir="3" class="d left" tabindex="-1" aria-label="Vänster"><svg viewBox="0 0 10 10" aria-hidden="true" style="transform:rotate(-90deg)"><path d="M4 2h2v1h1v1h1v1h1v2H1V5h1V4h1V3h1z"/></svg></button>
+        <button data-dir="5" class="d hub" tabindex="-1" aria-label="Vänta ett drag" title="Vänta ett drag"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1h6v1H7v2H6v2h1v2h1v1H2V8h1V6h1V4H3V2H2z"/></svg></button>
+        <button data-dir="1" class="d right" tabindex="-1" aria-label="Höger"><svg viewBox="0 0 10 10" aria-hidden="true" style="transform:rotate(90deg)"><path d="M4 2h2v1h1v1h1v1h1v2H1V5h1V4h1V3h1z"/></svg></button>
+        <button data-dir="2" class="d down" tabindex="-1" aria-label="Ner"><svg viewBox="0 0 10 10" aria-hidden="true" style="transform:rotate(180deg)"><path d="M4 2h2v1h1v1h1v1h1v2H1V5h1V4h1V3h1z"/></svg></button>
+      </div>
+      <div class="actions">
+        <button id="shootBtn" class="shoot" tabindex="-1"><span>Skjut</span></button>
+        <button id="undoBtn" class="btn undo">Ångra</button>
+      </div>
+    </div>
+    <p class="keys">Piltangenter eller WASD för att gå. Q eller punkt väntar ett drag. Mellanslag skjuter, Z ångrar, R börjar om, H ger en ledtråd.</p>
+  </section>
+
+  <div id="overlay" hidden></div>
+
+  <div id="help" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="sheet-inner">
+      <div class="sheet-head"><h2 id="helpTitle">Så spelar du</h2><button id="helpClose" class="btn sm">Stäng</button></div>
+      <div id="helpBody"></div>
+      <h3>Inställningar</h3>
+      <div class="settings">
+        <label class="toggle"><input type="checkbox" id="gazeToggle"> Visa blicklinjer på brädet</label>
+        <button class="btn sm soundBtn" aria-pressed="true"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 4h2l3-3v8L3 6H1z"/><path class="wave" d="M7 3h1v1H7zM8 4h1v2H8zM7 6h1v1H7z"/></svg><span class="on-txt">Ljud på</span><span class="off-txt">Ljud av</span></button>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script>
+/*ENGINE*/
+</script>
+<script>
+/*LEVELS*/
+</script>
+<script>
+/*SPRITES*/
+</script>
+<script>
+/*GAME*/
+</script>
+</body>
+</html>
