@@ -49,7 +49,7 @@
         else if (MONSTER_CHARS[c]) {
           const m = MONSTER_CHARS[c];
           const st = m.type === 'skull' ? 'dorm' : 'on';
-          s.mons.push({ type: m.type, x, y, hx: x, hy: y, dir: m.dir || 0, hd: m.dir || 0, st, t: 0 });
+          s.mons.push({ type: m.type, x, y, hx: x, hy: y, dir: m.dir || 0, hd: m.dir || 0, st, t: 0, p: -1, a: 0 });
         } else if (c !== '.') throw new Error(def.name + ': okänt tecken ' + c);
         line.push(t);
       }
@@ -64,7 +64,7 @@
       px: s.px, py: s.py, dir: s.dir, shots: s.shots,
       hearts: s.hearts.map(h => ({ x: h.x, y: h.y, s: h.s, got: h.got })),
       blocks: s.blocks.map(b => ({ x: b.x, y: b.y })),
-      mons: s.mons.map(m => ({ type: m.type, x: m.x, y: m.y, hx: m.hx, hy: m.hy, dir: m.dir, hd: m.hd, st: m.st, t: m.t })),
+      mons: s.mons.map(m => ({ type: m.type, x: m.x, y: m.y, hx: m.hx, hy: m.hy, dir: m.dir, hd: m.hd, st: m.st, t: m.t, p: m.p, a: m.a })),
       jewel: s.jewel, awake: s.awake, dead: s.dead, won: s.won, moves: s.moves,
     };
   }
@@ -121,6 +121,19 @@
   }
 
   function adjacent(ax, ay, bx, by) { return Math.abs(ax - bx) + Math.abs(ay - by) === 1; }
+
+  // Skallen bestämmer sitt nästa steg i förväg, så att spelaren kan se det.
+  // a = 1 betyder att målrutan är spelarens ruta: står spelaren kvar blir hen tagen.
+  function planSkull(L, s, m) {
+    m.p = -1; m.a = 0;
+    for (const d of chaseDirs(m, s.px, s.py)) {
+      if (monCanStep(L, s, m, d, true)) {
+        m.p = d;
+        m.a = (m.x + DIRS[d][0] === s.px && m.y + DIRS[d][1] === s.py) ? 1 : 0;
+        return;
+      }
+    }
+  }
 
   // Strålens väg för en blick; returnerar true om spelaren syns.
   function gazeHits(L, s, m, ev) {
@@ -217,7 +230,7 @@
           m.st = 'gone'; m.t = RESPAWN_TIME;
           ev.push({ e: 'shot', to: { x, y }, hit: 'eggaway' });
         } else if (SHOOTABLE[m.type]) {
-          m.st = 'egg'; m.t = EGG_TIME;
+          m.st = 'egg'; m.t = EGG_TIME; m.p = -1; m.a = 0;
           ev.push({ e: 'shot', to: { x, y }, hit: 'egg' });
         } else ev.push({ e: 'shot', to: { x, y }, hit: 'immune' });
         break;
@@ -265,14 +278,15 @@
         }
         if (adjacent(m.x, m.y, s.px, s.py)) { m.st = 'sleep'; ev.push({ e: 'sleep', x: m.x, y: m.y }); }
       } else if (m.type === 'skull') {
-        for (const d of chaseDirs(m, s.px, s.py)) {
-          if (monCanStep(L, s, m, d, true)) {
-            m.x += DIRS[d][0]; m.y += DIRS[d][1]; m.dir = d;
-            if (m.x === s.px && m.y === s.py) die(s, 'skull', ev);
-            break;
-          }
+        // Skallen går till rutan den markerade förra draget.
+        if (m.p >= 0) {
+          const tx = m.x + DIRS[m.p][0], ty = m.y + DIRS[m.p][1];
+          if (s.px === tx && s.py === ty) {
+            // Siktade den på dig och du stod kvar tar den dig.
+            // Klev du själv in i dess väg stannar den bara.
+            if (m.a) { m.x = tx; m.y = ty; m.dir = m.p; die(s, 'skull', ev); return; }
+          } else if (monCanStep(L, s, m, m.p, false)) { m.x = tx; m.y = ty; m.dir = m.p; }
         }
-        if (s.dead) return;
       } else if (m.type === 'patrol') {
         let d = m.dir;
         if (!monCanStep(L, s, m, d, false)) { d = (d + 2) % 4; m.dir = d; }
@@ -284,6 +298,12 @@
     if (s.wake) {
       s.wake = false; s.awake = true;
       for (const m of s.mons) if (m.type === 'skull' && m.st === 'dorm') { m.st = 'on'; ev.push({ e: 'wake', x: m.x, y: m.y }); }
+    }
+
+    // vakna skallar väljer och visar sitt nästa steg
+    for (const m of s.mons) {
+      if (m.type !== 'skull') continue;
+      if (m.st === 'on') planSkull(L, s, m); else { m.p = -1; m.a = 0; }
     }
 
     // blickar

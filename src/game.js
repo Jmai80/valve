@@ -82,7 +82,7 @@
     door: 'Utgången. Juvelen öppnar den.', block: 'Knuffa det. Stoppar blickar och skott.', tree: 'Stoppar dig, men inte blickar.',
     rock: 'Stoppar allt.', eye: 'Ser dig i rak linje åt alla fyra håll.', worm: 'Ofarlig. Skjut den så blir den ett ägg.',
     egg: 'Kan knuffas. Kläcks efter tio drag.', water: 'Ett ägg i vattnet blir en flotte.', sleeper: 'Följer dig och somnar bredvid dig.',
-    patrol: 'Går fram och tillbaka och ser åt alla håll.', skull: 'Vaknar och jagar dig när sista hjärtat tas.',
+    patrol: 'Går fram och tillbaka och ser åt alla håll.', skull: 'Vaknar vid sista hjärtat. Flytta dig när den siktar på din ruta.',
     arrow: 'Passeras bara i pilens riktning. Blickar går över den.',
   };
   const INFO = {
@@ -100,7 +100,7 @@
     water: { name: 'Vatten', text: 'Knuffa ett ägg i vattnet så blir det en flotte du kan stå på. Den sjunker när nedräkningen tar slut.' },
     sleeper: { name: 'Sömnisen', text: 'Går ett steg mot dig varje drag, längs den längsta sträckan först, och somnar när den står bredvid dig. Kommer den inte fram står den still. Somnar den står den kvar och stoppar blickar.' },
     patrol: { name: 'Vaktögat', text: 'Går fram och tillbaka och vänder vid hinder. Ser åt alla fyra håll. Tål skott.' },
-    skull: { name: 'Skallen', text: 'Sover tills alla hjärtan är tagna. Sedan går den mot dig varje drag, längs den längsta sträckan först. Nuddar den dig är det slut.' },
+    skull: { name: 'Skallen', text: 'Sover tills alla hjärtan är tagna. Sedan går den ett steg mot dig varje drag, längs den längsta sträckan först, och markerar i förväg rutan den ska gå till. Står du i vägen stannar den. Den tar dig bara om den siktar på rutan du står på och du står kvar, så flytta dig när din ruta lyser rött.' },
   };
   const ICON = {};
   function iconFor(k) {
@@ -211,7 +211,7 @@
         case 'respawn': burst(e.x, e.y, ['#b9add6', '#fff'], 6, 25); break;
         case 'sleep': Snd.play('sleep'); break;
         case 'wake':
-          if (!G._woke) { Snd.play('wake'); toast('Skallarna vaknar!'); G.shake = REDUCED ? 0 : 6; }
+          if (!G._woke) { Snd.play('wake'); toast('Skallarna vaknar! Rutan de ska gå till är markerad.'); G.shake = REDUCED ? 0 : 6; }
           G._woke = true; setTimeout(() => { G._woke = false; }, 50);
           break;
         case 'gaze': G.beam = e; break;
@@ -273,7 +273,7 @@
 
   const DEATH = {
     gaze: ['Förstenad', 'Du hamnade i en blicklinje utan något emellan.'],
-    skull: ['Skallen tog dig', 'Skallar går ett steg mot dig varje drag.'],
+    skull: ['Skallen tog dig', 'Den siktade på din ruta och du stod kvar. Flytta dig när rutan du står på lyser rött.'],
     drown: ['Flotten sjönk', 'Ägget i vattnet sjönk med dig ombord.'],
   };
   function showDeath(why) {
@@ -420,6 +420,22 @@
         const [x, y] = k.split(',').map(Number);
         for (let i = 0; i < TS; i += 4) g.fillRect(x * TS + i, y * TS + ((i + Math.floor(now / 120)) % TS), 2, 1);
       });
+    }
+
+    // skallarnas nästa steg: hörnmarkering, fylld och pulserande när de siktar på dig
+    if (!s.jewel) {
+      for (const m of s.mons) {
+        if (m.type !== 'skull' || m.st !== 'on' || m.p < 0) continue;
+        const tx = (m.x + E.DIRS[m.p][0]) * TS, ty = (m.y + E.DIRS[m.p][1]) * TS;
+        const pulse = REDUCED ? 1 : 0.6 + 0.4 * Math.abs(Math.sin(now / 180));
+        if (m.a) { g.fillStyle = 'rgba(255,74,74,' + (0.38 * pulse).toFixed(3) + ')'; g.fillRect(tx, ty, TS, TS); }
+        g.fillStyle = m.a ? '#ff4a4a' : 'rgba(255,74,74,0.85)';
+        const w = m.a ? 2 : 1, len = 5;
+        g.fillRect(tx, ty, len, w); g.fillRect(tx, ty, w, len);
+        g.fillRect(tx + TS - len, ty, len, w); g.fillRect(tx + TS - w, ty, w, len);
+        g.fillRect(tx, ty + TS - w, len, w); g.fillRect(tx, ty + TS - len, w, len);
+        g.fillRect(tx + TS - len, ty + TS - w, len, w); g.fillRect(tx + TS - w, ty + TS - len, w, len);
+      }
     }
 
     // hjärtan

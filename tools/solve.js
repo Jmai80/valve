@@ -13,7 +13,7 @@ function key(s) {
   k += '|';
   const bs = s.blocks.map(b => b.x * 100 + b.y).sort((a, b) => a - b);
   k += bs.join(',') + '|';
-  for (const m of s.mons) k += m.st[0] + m.st[1] + m.x + ',' + m.y + ',' + m.dir + ',' + m.t + ';';
+  for (const m of s.mons) k += m.st[0] + m.st[1] + m.x + ',' + m.y + ',' + (m.type === 'patrol' ? m.dir : 0) + ',' + m.t + ',' + m.p + m.a + ';';
   return k;
 }
 

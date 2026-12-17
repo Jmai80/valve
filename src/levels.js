@@ -53,12 +53,12 @@
     },
     {
       name: 'Benvalvet',
-      intro: 'Vaktögat patrullerar korridoren och ser åt alla fyra håll. Skallarna sover tills du tar det sista hjärtat. Då vaknar de och jagar dig.',
+      intro: 'Vaktögat patrullerar korridoren och ser åt alla fyra håll. Skallarna sover tills du tar det sista hjärtat. Då vaknar de och går mot dig. En vaken skalle markerar rutan den ska gå till, och den tar dig bara om den siktar på din ruta och du står kvar.',
       news: ['patrol', 'skull'],
       hints: [
         'Ett block i korridoren stänger in vaktögat på ena sidan. Välj ögonblicket med omsorg, och vänta med mittknappen om ögat är på fel sida.',
         'En sovande skalle kan skjutas till ett ägg och knuffas undan innan den vaknar.',
-        'Spara ett skott till flykten efter sista hjärtat. Skallarna går alltid rakt mot dig, längs den längsta sträckan först.',
+        'Spara ett skott till flykten efter sista hjärtat. Skallarna går alltid rakt mot dig, längs den längsta sträckan först, och stannar om du står i vägen.',
       ],
       map: [
         '######D######',
@@ -108,11 +108,11 @@
       hints: [
         'Sovande skallar kan skjutas till ägg, precis som maskar. Ett skalleägg i vattnet blir en flotte.',
         'Du behöver två flottar: en dit och en hem. Den andra skallen står redan på andra sidan och väntar.',
-        'Ta det sista hjärtat precis innan du åker hem. Skallen på din sida vaknar och följer tätt efter dig, så fortsätt röra dig och led den den långa vägen runt till kistan.',
+        'Ta det sista hjärtat precis innan du åker hem. Skallen på din sida vaknar och siktar hela tiden på rutan du står på, så fortsätt röra dig och led den runt till kistan.',
       ],
       map: [
         '###D#########',
-        '#..S.C~H....#',
+        '#C.S..~H....#',
         '#.....~.....#',
         '#.....~.....#',
         '#.....~...H.#',

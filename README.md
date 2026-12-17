@@ -12,6 +12,8 @@ Ett turbaserat pusselspel i NES-anda, gjort för mobilen men spelbart på dator.
 
 Allt rör sig bara när du rör dig. Varje steg, skott eller väntan är ett drag, och monstren svarar efter varje drag. Ångra tar tillbaka senaste draget, även efter att du dött, och varje bana har ledtrådar bakom lampknappen.
 
+Faror syns alltid i förväg. Stenögonens blicklinjer lyser rött, och en vaken skalle markerar rutan den ska gå till. Den tar dig bara om den siktar på rutan du står på och du står kvar.
+
 | | Mobil | Tangentbord |
 |---|---|---|
 | Gå | Styrkorset eller svep på brädet | Piltangenter eller WASD |
@@ -49,6 +51,7 @@ src/
 tools/
   solve.js     lösare (bredden först och A*)
   show.js      spelar upp en lösning som text
+  test.js      regeltester för motorn
 build.js       bygger index.html
 ```
 
@@ -56,6 +59,7 @@ Kräver Node 18 eller senare.
 
 ```sh
 npm run build        # bygg index.html efter ändringar i src/
+npm test             # regeltester
 npm run solve        # kontrollera att alla banor går att lösa
 npm run solve 4      # bara bana 4
 node tools/solve.js 6 astar   # snabbare sökning för stora banor

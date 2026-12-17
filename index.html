@@ -371,7 +371,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
         else if (MONSTER_CHARS[c]) {
           const m = MONSTER_CHARS[c];
           const st = m.type === 'skull' ? 'dorm' : 'on';
-          s.mons.push({ type: m.type, x, y, hx: x, hy: y, dir: m.dir || 0, hd: m.dir || 0, st, t: 0 });
+          s.mons.push({ type: m.type, x, y, hx: x, hy: y, dir: m.dir || 0, hd: m.dir || 0, st, t: 0, p: -1, a: 0 });
         } else if (c !== '.') throw new Error(def.name + ': okänt tecken ' + c);
         line.push(t);
       }
@@ -386,7 +386,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
       px: s.px, py: s.py, dir: s.dir, shots: s.shots,
       hearts: s.hearts.map(h => ({ x: h.x, y: h.y, s: h.s, got: h.got })),
       blocks: s.blocks.map(b => ({ x: b.x, y: b.y })),
-      mons: s.mons.map(m => ({ type: m.type, x: m.x, y: m.y, hx: m.hx, hy: m.hy, dir: m.dir, hd: m.hd, st: m.st, t: m.t })),
+      mons: s.mons.map(m => ({ type: m.type, x: m.x, y: m.y, hx: m.hx, hy: m.hy, dir: m.dir, hd: m.hd, st: m.st, t: m.t, p: m.p, a: m.a })),
       jewel: s.jewel, awake: s.awake, dead: s.dead, won: s.won, moves: s.moves,
     };
   }
@@ -443,6 +443,19 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
   }
 
   function adjacent(ax, ay, bx, by) { return Math.abs(ax - bx) + Math.abs(ay - by) === 1; }
+
+  // Skallen bestämmer sitt nästa steg i förväg, så att spelaren kan se det.
+  // a = 1 betyder att målrutan är spelarens ruta: står spelaren kvar blir hen tagen.
+  function planSkull(L, s, m) {
+    m.p = -1; m.a = 0;
+    for (const d of chaseDirs(m, s.px, s.py)) {
+      if (monCanStep(L, s, m, d, true)) {
+        m.p = d;
+        m.a = (m.x + DIRS[d][0] === s.px && m.y + DIRS[d][1] === s.py) ? 1 : 0;
+        return;
+      }
+    }
+  }
 
   // Strålens väg för en blick; returnerar true om spelaren syns.
   function gazeHits(L, s, m, ev) {
@@ -539,7 +552,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
           m.st = 'gone'; m.t = RESPAWN_TIME;
           ev.push({ e: 'shot', to: { x, y }, hit: 'eggaway' });
         } else if (SHOOTABLE[m.type]) {
-          m.st = 'egg'; m.t = EGG_TIME;
+          m.st = 'egg'; m.t = EGG_TIME; m.p = -1; m.a = 0;
           ev.push({ e: 'shot', to: { x, y }, hit: 'egg' });
         } else ev.push({ e: 'shot', to: { x, y }, hit: 'immune' });
         break;
@@ -587,14 +600,15 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
         }
         if (adjacent(m.x, m.y, s.px, s.py)) { m.st = 'sleep'; ev.push({ e: 'sleep', x: m.x, y: m.y }); }
       } else if (m.type === 'skull') {
-        for (const d of chaseDirs(m, s.px, s.py)) {
-          if (monCanStep(L, s, m, d, true)) {
-            m.x += DIRS[d][0]; m.y += DIRS[d][1]; m.dir = d;
-            if (m.x === s.px && m.y === s.py) die(s, 'skull', ev);
-            break;
-          }
+        // Skallen går till rutan den markerade förra draget.
+        if (m.p >= 0) {
+          const tx = m.x + DIRS[m.p][0], ty = m.y + DIRS[m.p][1];
+          if (s.px === tx && s.py === ty) {
+            // Siktade den på dig och du stod kvar tar den dig.
+            // Klev du själv in i dess väg stannar den bara.
+            if (m.a) { m.x = tx; m.y = ty; m.dir = m.p; die(s, 'skull', ev); return; }
+          } else if (monCanStep(L, s, m, m.p, false)) { m.x = tx; m.y = ty; m.dir = m.p; }
         }
-        if (s.dead) return;
       } else if (m.type === 'patrol') {
         let d = m.dir;
         if (!monCanStep(L, s, m, d, false)) { d = (d + 2) % 4; m.dir = d; }
@@ -606,6 +620,12 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
     if (s.wake) {
       s.wake = false; s.awake = true;
       for (const m of s.mons) if (m.type === 'skull' && m.st === 'dorm') { m.st = 'on'; ev.push({ e: 'wake', x: m.x, y: m.y }); }
+    }
+
+    // vakna skallar väljer och visar sitt nästa steg
+    for (const m of s.mons) {
+      if (m.type !== 'skull') continue;
+      if (m.st === 'on') planSkull(L, s, m); else { m.p = -1; m.a = 0; }
     }
 
     // blickar
@@ -692,12 +712,12 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
     },
     {
       name: 'Benvalvet',
-      intro: 'Vaktögat patrullerar korridoren och ser åt alla fyra håll. Skallarna sover tills du tar det sista hjärtat. Då vaknar de och jagar dig.',
+      intro: 'Vaktögat patrullerar korridoren och ser åt alla fyra håll. Skallarna sover tills du tar det sista hjärtat. Då vaknar de och går mot dig. En vaken skalle markerar rutan den ska gå till, och den tar dig bara om den siktar på din ruta och du står kvar.',
       news: ['patrol', 'skull'],
       hints: [
         'Ett block i korridoren stänger in vaktögat på ena sidan. Välj ögonblicket med omsorg, och vänta med mittknappen om ögat är på fel sida.',
         'En sovande skalle kan skjutas till ett ägg och knuffas undan innan den vaknar.',
-        'Spara ett skott till flykten efter sista hjärtat. Skallarna går alltid rakt mot dig, längs den längsta sträckan först.',
+        'Spara ett skott till flykten efter sista hjärtat. Skallarna går alltid rakt mot dig, längs den längsta sträckan först, och stannar om du står i vägen.',
       ],
       map: [
         '######D######',
@@ -747,11 +767,11 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
       hints: [
         'Sovande skallar kan skjutas till ägg, precis som maskar. Ett skalleägg i vattnet blir en flotte.',
         'Du behöver två flottar: en dit och en hem. Den andra skallen står redan på andra sidan och väntar.',
-        'Ta det sista hjärtat precis innan du åker hem. Skallen på din sida vaknar och följer tätt efter dig, så fortsätt röra dig och led den den långa vägen runt till kistan.',
+        'Ta det sista hjärtat precis innan du åker hem. Skallen på din sida vaknar och siktar hela tiden på rutan du står på, så fortsätt röra dig och led den runt till kistan.',
       ],
       map: [
         '###D#########',
-        '#..S.C~H....#',
+        '#C.S..~H....#',
         '#.....~.....#',
         '#.....~.....#',
         '#.....~...H.#',
@@ -1243,7 +1263,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
     door: 'Utgången. Juvelen öppnar den.', block: 'Knuffa det. Stoppar blickar och skott.', tree: 'Stoppar dig, men inte blickar.',
     rock: 'Stoppar allt.', eye: 'Ser dig i rak linje åt alla fyra håll.', worm: 'Ofarlig. Skjut den så blir den ett ägg.',
     egg: 'Kan knuffas. Kläcks efter tio drag.', water: 'Ett ägg i vattnet blir en flotte.', sleeper: 'Följer dig och somnar bredvid dig.',
-    patrol: 'Går fram och tillbaka och ser åt alla håll.', skull: 'Vaknar och jagar dig när sista hjärtat tas.',
+    patrol: 'Går fram och tillbaka och ser åt alla håll.', skull: 'Vaknar vid sista hjärtat. Flytta dig när den siktar på din ruta.',
     arrow: 'Passeras bara i pilens riktning. Blickar går över den.',
   };
   const INFO = {
@@ -1261,7 +1281,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
     water: { name: 'Vatten', text: 'Knuffa ett ägg i vattnet så blir det en flotte du kan stå på. Den sjunker när nedräkningen tar slut.' },
     sleeper: { name: 'Sömnisen', text: 'Går ett steg mot dig varje drag, längs den längsta sträckan först, och somnar när den står bredvid dig. Kommer den inte fram står den still. Somnar den står den kvar och stoppar blickar.' },
     patrol: { name: 'Vaktögat', text: 'Går fram och tillbaka och vänder vid hinder. Ser åt alla fyra håll. Tål skott.' },
-    skull: { name: 'Skallen', text: 'Sover tills alla hjärtan är tagna. Sedan går den mot dig varje drag, längs den längsta sträckan först. Nuddar den dig är det slut.' },
+    skull: { name: 'Skallen', text: 'Sover tills alla hjärtan är tagna. Sedan går den ett steg mot dig varje drag, längs den längsta sträckan först, och markerar i förväg rutan den ska gå till. Står du i vägen stannar den. Den tar dig bara om den siktar på rutan du står på och du står kvar, så flytta dig när din ruta lyser rött.' },
   };
   const ICON = {};
   function iconFor(k) {
@@ -1372,7 +1392,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
         case 'respawn': burst(e.x, e.y, ['#b9add6', '#fff'], 6, 25); break;
         case 'sleep': Snd.play('sleep'); break;
         case 'wake':
-          if (!G._woke) { Snd.play('wake'); toast('Skallarna vaknar!'); G.shake = REDUCED ? 0 : 6; }
+          if (!G._woke) { Snd.play('wake'); toast('Skallarna vaknar! Rutan de ska gå till är markerad.'); G.shake = REDUCED ? 0 : 6; }
           G._woke = true; setTimeout(() => { G._woke = false; }, 50);
           break;
         case 'gaze': G.beam = e; break;
@@ -1434,7 +1454,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 
   const DEATH = {
     gaze: ['Förstenad', 'Du hamnade i en blicklinje utan något emellan.'],
-    skull: ['Skallen tog dig', 'Skallar går ett steg mot dig varje drag.'],
+    skull: ['Skallen tog dig', 'Den siktade på din ruta och du stod kvar. Flytta dig när rutan du står på lyser rött.'],
     drown: ['Flotten sjönk', 'Ägget i vattnet sjönk med dig ombord.'],
   };
   function showDeath(why) {
@@ -1581,6 +1601,22 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
         const [x, y] = k.split(',').map(Number);
         for (let i = 0; i < TS; i += 4) g.fillRect(x * TS + i, y * TS + ((i + Math.floor(now / 120)) % TS), 2, 1);
       });
+    }
+
+    // skallarnas nästa steg: hörnmarkering, fylld och pulserande när de siktar på dig
+    if (!s.jewel) {
+      for (const m of s.mons) {
+        if (m.type !== 'skull' || m.st !== 'on' || m.p < 0) continue;
+        const tx = (m.x + E.DIRS[m.p][0]) * TS, ty = (m.y + E.DIRS[m.p][1]) * TS;
+        const pulse = REDUCED ? 1 : 0.6 + 0.4 * Math.abs(Math.sin(now / 180));
+        if (m.a) { g.fillStyle = 'rgba(255,74,74,' + (0.38 * pulse).toFixed(3) + ')'; g.fillRect(tx, ty, TS, TS); }
+        g.fillStyle = m.a ? '#ff4a4a' : 'rgba(255,74,74,0.85)';
+        const w = m.a ? 2 : 1, len = 5;
+        g.fillRect(tx, ty, len, w); g.fillRect(tx, ty, w, len);
+        g.fillRect(tx + TS - len, ty, len, w); g.fillRect(tx + TS - w, ty, w, len);
+        g.fillRect(tx, ty + TS - w, len, w); g.fillRect(tx, ty + TS - len, w, len);
+        g.fillRect(tx + TS - len, ty + TS - w, len, w); g.fillRect(tx + TS - w, ty + TS - len, w, len);
+      }
     }
 
     // hjärtan
