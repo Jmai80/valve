@@ -34,11 +34,11 @@ Faror syns alltid i förväg. Stenögonens blicklinjer lyser rött, och en vaken
 | 5 | Flottarna | Två flottar och snäv timing |
 | 6 | Kärnvalvet | Allt på en gång |
 | 7 | Vadstället | Flod, pilrad och en enda mittpassage |
-| 8 | Maskvandringen | En mask som flyttas med två skott |
+| 8 | Ventilerna | Enkelriktade ventiler och block som inte går att ångra |
 | 9 | Stenväktarna | Tre block, två statyer och hjärtan i vägen |
 | 10 | Mittgången | Allt genom samma lucka, upp och ner |
 
-Banorna blir svårare för varje steg, och bana 7–10 är rena pussel utan monster som jagar dig. Alla är kontrollerade med lösaren i `tools/solve.js`, som bevisar att de går att klara.
+Banorna blir svårare för varje steg, och bana 7–10 är rena pussel utan monster som jagar dig. Alla är kontrollerade med lösaren i `tools/solve.js`, som bevisar att de går att klara. `tools/analyze.js` går igenom alla nåbara lägen i en bana och mäter hur många av dem som inte längre går att vinna, och hur många drag längs lösningen som kan förstöra den.
 
 ## Utveckling
 
@@ -55,6 +55,7 @@ src/
 tools/
   solve.js     lösare (bredden först och A*)
   show.js      spelar upp en lösning som text
+  analyze.js   mäter hur förlåtande en bana är (döda lägen och fällor)
   test.js      regeltester för motorn
 build.js       bygger index.html
 ```
@@ -68,6 +69,7 @@ npm run solve        # kontrollera att alla banor går att lösa
 npm run solve 4      # bara bana 4
 node tools/solve.js 6 astar   # snabbare sökning för stora banor
 node tools/show.js 4 5        # visa lösningen för bana 4, vart femte drag
+node tools/analyze.js 8       # döda lägen och fällor i bana 8
 ```
 
 ### Banformat
