@@ -33,8 +33,12 @@ Faror syns alltid i förväg. Stenögonens blicklinjer lyser rött, och en vaken
 | 4 | Slussarna | Enkelriktade pilplattor |
 | 5 | Flottarna | Två flottar och snäv timing |
 | 6 | Kärnvalvet | Allt på en gång |
+| 7 | Vadstället | Flod, pilrad och en enda mittpassage |
+| 8 | Maskvandringen | En mask som flyttas med två skott |
+| 9 | Stenväktarna | Tre block, två statyer och hjärtan i vägen |
+| 10 | Mittgången | Allt genom samma lucka, upp och ner |
 
-Banorna blir svårare för varje steg. Alla är kontrollerade med lösaren i `tools/solve.js`, som bevisar att de går att klara.
+Banorna blir svårare för varje steg, och bana 7–10 är rena pussel utan monster som jagar dig. Alla är kontrollerade med lösaren i `tools/solve.js`, som bevisar att de går att klara.
 
 ## Utveckling
 
