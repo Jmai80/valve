@@ -31,7 +31,7 @@ Faror syns alltid i förväg. Stenögonens blicklinjer lyser rött, och en vaken
 | 2 | Äggbron | Skott, ägg, flottar och Sömnisen |
 | 3 | Benvalvet | Vaktögat och skallarna |
 | 4 | Slussarna | Enkelriktade pilplattor |
-| 5 | Benbron | Skallar som flottar |
+| 5 | Flottarna | Två flottar och snäv timing |
 | 6 | Kärnvalvet | Allt på en gång |
 
 Banorna blir svårare för varje steg. Alla är kontrollerade med lösaren i `tools/solve.js`, som bevisar att de går att klara.
